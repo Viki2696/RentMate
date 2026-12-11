@@ -1,0 +1,56 @@
+import { useState } from 'react'
+import { useForm } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { z } from 'zod'
+import { useAuth } from '../../auth/AuthProvider'
+import { supabase } from '../../lib/supabase'
+import { friendlyError } from '../../lib/errors'
+import { Button, Card, DetailList, ErrorBanner, Field, Input, PageHeader } from '../../components/ui'
+
+const schema = z.object({
+  full_name: z.string().trim().min(1, 'Enter your name').max(120),
+  phone: z.union([z.literal(''), z.string().trim().regex(/^[+0-9 -]{6,20}$/, 'Enter a valid phone number')]),
+})
+type Values = z.infer<typeof schema>
+
+export default function Settings() {
+  const { profile, session, refreshProfile } = useAuth()
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
+  const { register, handleSubmit, formState } = useForm<Values>({
+    resolver: zodResolver(schema),
+    defaultValues: { full_name: profile?.full_name ?? '', phone: profile?.phone ?? '' },
+  })
+  const onSubmit = handleSubmit(async (v) => {
+    setMsg(null)
+    const { error } = await supabase.from('profiles').update({ full_name: v.full_name, phone: v.phone || null }).eq('id', profile!.id)
+    if (error) return setMsg({ ok: false, text: friendlyError(error) })
+    await refreshProfile()
+    setMsg({ ok: true, text: 'Saved.' })
+  })
+
+  return (
+    <>
+      <PageHeader title="Settings" description="Your landlord profile and defaults." />
+      <div className="grid gap-4 lg:grid-cols-2">
+        <Card className="p-4">
+          <h2 className="mb-4 font-semibold">Profile</h2>
+          <form onSubmit={onSubmit} className="space-y-4" noValidate>
+            {msg && (msg.ok ? <p className="text-sm text-emerald-700" role="status">{msg.text}</p> : <ErrorBanner message={msg.text} />)}
+            <Field label="Full name" htmlFor="s-name" error={formState.errors.full_name?.message}>
+              <Input id="s-name" {...register('full_name')} />
+            </Field>
+            <Field label="Phone (shown to your tenants)" htmlFor="s-phone" error={formState.errors.phone?.message}>
+              <Input id="s-phone" type="tel" {...register('phone')} />
+            </Field>
+            <Button type="submit" loading={formState.isSubmitting}>Save</Button>
+          </form>
+        </Card>
+        <Card className="p-4">
+          <h2 className="mb-4 font-semibold">Account</h2>
+          <DetailList items={[['Email', session?.user.email], ['Role', 'Landlord'], ['Currency', 'INR (₹)'], ['Timezone', 'Asia/Kolkata']]} />
+          <p className="mt-4 text-xs text-slate-500">Rent defaults and notification preferences arrive with Phase 2 and Phase 5.</p>
+        </Card>
+      </div>
+    </>
+  )
+}

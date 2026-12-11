@@ -1,0 +1,47 @@
+import { supabase } from '../lib/supabase'
+import { unwrap } from '../lib/errors'
+import type { RecordStatus, Tenant, TenantInvitation } from '../lib/types'
+
+export type TenantInput = Pick<
+  Tenant,
+  'full_name' | 'phone' | 'email' | 'emergency_contact_name' | 'emergency_contact_phone' | 'notes'
+>
+
+export async function listTenants(opts: { status?: RecordStatus | 'all'; search?: string } = {}): Promise<Tenant[]> {
+  let q = supabase.from('tenants').select('*').order('full_name')
+  if (opts.status && opts.status !== 'all') q = q.eq('status', opts.status)
+  const s = opts.search?.trim().replace(/[%,()]/g, '')
+  if (s) q = q.or(`full_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`)
+  return unwrap(await q)
+}
+
+export async function getTenant(id: string): Promise<Tenant> {
+  return unwrap(await supabase.from('tenants').select('*').eq('id', id).single())
+}
+
+export async function createTenant(input: TenantInput): Promise<Tenant> {
+  return unwrap(await supabase.from('tenants').insert(input).select().single())
+}
+
+export async function updateTenant(id: string, input: Partial<TenantInput> & { status?: RecordStatus }) {
+  return unwrap(await supabase.from('tenants').update(input).eq('id', id).select().single())
+}
+
+export async function listInvitations(tenantId: string): Promise<TenantInvitation[]> {
+  return unwrap(
+    await supabase.from('tenant_invitations').select('*').eq('tenant_id', tenantId).order('created_at', { ascending: false }),
+  )
+}
+
+/** Returns the one-time invite link. Only the token's hash is stored in the database. */
+export async function createInvitation(tenantId: string, email: string): Promise<{ link: string; expiresAt: string }> {
+  const rows = unwrap(
+    await supabase.rpc('create_tenant_invitation', { p_tenant_id: tenantId, p_email: email }),
+  ) as { token: string; expires_at: string }[]
+  const { token, expires_at } = rows[0]
+  return { link: `${window.location.origin}/accept-invite?token=${encodeURIComponent(token)}`, expiresAt: expires_at }
+}
+
+export async function revokeInvitation(invitationId: string) {
+  unwrap(await supabase.rpc('revoke_tenant_invitation', { p_invitation_id: invitationId }))
+}

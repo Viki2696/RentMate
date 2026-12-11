@@ -1,0 +1,75 @@
+# RentMate
+
+Lightweight rental property and tenant management for small landlords, with a
+separate tenant portal. React + Vite + TypeScript on the front end, Supabase
+(Auth, PostgreSQL with row-level security) as the back end. No custom server.
+
+Status: **Phase 1 (MVP) built, awaiting owner sign-off.** See `CHANGELOG.md`.
+
+## What works today (Phase 1)
+
+| Module | Landlord | Tenant |
+| --- | --- | --- |
+| M1 App shell | Sidebar (desktop), bottom nav + drawer (mobile) | Same, tenant menu |
+| M2 Database + RLS | Sees only own rows | Sees only rows linked to own tenant profile |
+| M3 Accounts | Sign up, sign in, reset password; invite tenants by one-time link | Activate via invite link only |
+| M4 Rentals | Properties, units (capacity), tenants, assign/move out, history, overview | My rental, landlord contact, past stays, edit own contact |
+
+## Run it locally
+
+Requirements: Node 20+, Docker (for the local Supabase stack).
+
+```bash
+npm install
+npx supabase start -x studio,imgproxy,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
+npx supabase status            # copy API_URL and ANON_KEY
+cp .env.example .env.local     # paste them in
+npm run dev                    # http://localhost:5173
+```
+
+`supabase start` applies every file in `supabase/migrations` automatically.
+Local email confirmation is off; sign-up logs you straight in.
+
+## Connect a real Supabase project (dev, then prod)
+
+1. Create a project at supabase.com (region close to India, e.g. Mumbai).
+2. Apply the migrations: `npx supabase link --project-ref <ref>` then `npx supabase db push`
+   (or paste each file from `supabase/migrations` into the SQL editor, in order).
+3. Authentication → URL configuration: set Site URL to your app URL and add
+   `<app-url>/**` to Redirect URLs (needed for confirmation, reset and invite links).
+4. Put the project URL and **anon/publishable** key in `.env.local` (dev) or your host's
+   environment variables (prod). **Never** use the service-role key in this app.
+5. Test with two landlords and two tenants before entering real tenant data.
+
+## Tests
+
+| Command | What it proves |
+| --- | --- |
+| `npm run typecheck` | TypeScript compiles |
+| `npm run lint` | oxlint rules |
+| `npm test` | Unit tests: money/date formatting, validation, error messages, role route guards |
+| `npm run test:db` | 58 SQL tests on a throwaway local PostgreSQL: RLS isolation, capacity, overlap, history, invites, audit (needs `PGHOST`/`PGPORT` of a local Postgres) |
+| `node e2e/api-smoke.mjs` | 23 checks through the real Supabase API with the anon key, incl. a concurrent double-booking race (needs `SUPABASE_ANON_KEY`) |
+| `node e2e/ui-walkthrough.mjs` | Browser walkthrough on desktop and phone sizes: sign-up → property → units → tenants → shared room → invite → tenant portal → move-out (needs the dev server and Chrome) |
+
+## Deploy
+
+Build with `npm run build` and host `dist/` on Vercel or Cloudflare Pages.
+Add a SPA fallback (all routes → `index.html`). Set `VITE_SUPABASE_URL` and
+`VITE_SUPABASE_ANON_KEY` in the host's environment settings.
+
+## Project layout
+
+```
+src/
+  auth/          AuthProvider (session + profile), route guards
+  components/    ui.tsx primitives, forms/, layout/AppShell
+  lib/           supabase client, formatting (INR, Asia/Kolkata), validation, types
+  pages/         auth/, landlord/, tenant/
+  services/      one module per table: all Supabase queries live here
+supabase/
+  migrations/    schema, constraints, triggers, RLS policies, grants
+  tests/         local SQL test harness
+e2e/             API smoke test and browser walkthrough
+docs/SECURITY.md RLS design and reasoning
+```
