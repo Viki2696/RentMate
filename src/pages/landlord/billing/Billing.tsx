@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { ChevronLeft, ChevronRight, FilePlus2, Gauge, Plus, Receipt, Wallet } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, FilePlus2, Gauge, Plus, Receipt, Wallet } from 'lucide-react'
 import { useAsync } from '../../../lib/useAsync'
 import { friendlyError } from '../../../lib/errors'
 import { formatDate, formatMoney, todayISO } from '../../../lib/format'
@@ -14,11 +14,14 @@ import { AddChargeForm, BalanceBadge, CreditForm, MeterForm, PaymentForm, Readin
 import { supabase } from '../../../lib/supabase'
 import { unwrap } from '../../../lib/errors'
 import { listUnsettledMoveOuts } from '../../../services/settlement'
+import { RemindersTab } from './Reminders'
+import { csvMoney, downloadCsv, toCsv } from '../../../lib/csv'
 
-type Tab = 'bills' | 'payments' | 'meters' | 'deposits'
+type Tab = 'bills' | 'payments' | 'reminders' | 'meters' | 'deposits'
 const tabs: { id: Tab; label: string }[] = [
   { id: 'bills', label: 'Bills' },
   { id: 'payments', label: 'Payments' },
+  { id: 'reminders', label: 'Reminders' },
   { id: 'meters', label: 'Meters' },
   { id: 'deposits', label: 'Deposits' },
 ]
@@ -61,6 +64,7 @@ export default function Billing() {
 
       {tab === 'bills' && <BillsTab period={period} setPeriod={(m) => set({ month: m })} refresh={refresh} />}
       {tab === 'payments' && <PaymentsTab period={period} setPeriod={(m) => set({ month: m })} refresh={refresh} />}
+      {tab === 'reminders' && <RemindersTab />}
       {tab === 'meters' && <MetersTab refresh={refresh} onAdd={() => setModal('meter')} />}
       {tab === 'deposits' && <DepositsTab />}
 
@@ -137,6 +141,12 @@ function BillsTab({ period, setPeriod, refresh }: { period: string; setPeriod: (
             <option value="paid">Paid</option>
           </Select>
           <Button onClick={generate} loading={generating} className="whitespace-nowrap"><Plus className="size-4" /> Create {formatPeriod(period)} rent</Button>
+          <Button variant="secondary" aria-label="Download bills as CSV" disabled={rows.length === 0} onClick={() => downloadCsv(`rentmate-bills_${period.slice(0, 7)}`, toCsv(rows, [
+            { header: 'Tenant', value: (r) => r.tenant.full_name }, { header: 'Bill', value: (r) => r.description || `${CHARGE_LABEL[r.charge_type]} ${formatPeriod(r.billing_period)}` },
+            { header: 'Type', value: (r) => CHARGE_LABEL[r.charge_type] }, { header: 'Month', value: (r) => r.billing_period.slice(0, 7) },
+            { header: 'Due date', value: (r) => r.due_date }, { header: 'Amount', value: (r) => csvMoney(r.amount) }, { header: 'Credited', value: (r) => csvMoney(r.credited) },
+            { header: 'Paid', value: (r) => csvMoney(r.paid) }, { header: 'Unpaid', value: (r) => csvMoney(r.outstanding) }, { header: 'Status', value: (r) => r.payment_status },
+          ]))}><Download className="size-4" /> CSV</Button>
         </div>
       </div>
       {notice && <div className="mb-3">{notice.ok ? <p className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice.text}</p> : <ErrorBanner message={notice.text} />}</div>}
@@ -212,7 +222,15 @@ function PaymentsTab({ period, setPeriod, refresh }: { period: string; setPeriod
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <MonthPicker period={period} setPeriod={setPeriod} />
-        <p className="text-sm text-slate-600">Received in {formatPeriod(period)}: <strong>{formatMoney(sumMoney(recorded.filter((p) => p.source === 'tenant').map((p) => p.amount)))}</strong></p>
+        <div className="flex items-center gap-3">
+          <p className="text-sm text-slate-600">Received in {formatPeriod(period)}: <strong>{formatMoney(sumMoney(recorded.filter((p) => p.source === 'tenant').map((p) => p.amount)))}</strong></p>
+          <Button variant="secondary" aria-label="Download payments as CSV" disabled={!data?.length} onClick={() => downloadCsv(`rentmate-payments_${period.slice(0, 7)}`, toCsv(data ?? [], [
+            { header: 'Receipt', value: (p) => receiptNo(p.receipt_number) }, { header: 'Date', value: (p) => p.payment_date }, { header: 'Tenant', value: (p) => p.tenant.full_name },
+            { header: 'Method', value: (p) => (p.source === 'deposit' ? 'From deposit' : METHOD_LABEL[p.method]) }, { header: 'Reference', value: (p) => p.reference },
+            { header: 'Amount', value: (p) => csvMoney(p.amount) }, { header: 'Applied to bills', value: (p) => csvMoney(p.allocated) }, { header: 'Advance', value: (p) => csvMoney(p.unallocated) },
+            { header: 'Status', value: (p) => p.status }, { header: 'Reversal reason', value: (p) => p.reversal_reason },
+          ]))}><Download className="size-4" /> CSV</Button>
+        </div>
       </div>
       {msg && <div className="mb-3"><ErrorBanner message={msg} /></div>}
       {loading && !data && <Spinner />}

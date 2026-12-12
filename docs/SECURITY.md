@@ -1,4 +1,4 @@
-# RentMate security design (Phase 1)
+# RentMate security design (Phases 1-5)
 
 The browser holds only the public anon key, so **every rule that matters is
 enforced in PostgreSQL**. Hiding a button is a convenience, never protection.
@@ -51,3 +51,17 @@ returns just the invited email and first name.
 
 ## Not stored
 No government ID numbers or scans in Phase 1. Tenant notes warn against it.
+
+## Money, settlement and maintenance (Phases 2-4)
+- Ledger rows (charges, credits, payments, allocations, deposit entries, settlements, expenses) have no UPDATE/DELETE grants for app users. Corrections are reversals, credits or voids with a reason, all audited.
+- Settlement approval runs in one transaction and locks the tenancy's deposit; afterwards no deposit entry, deduction or reversal can be added.
+- Maintenance photos live in the private `ticket-photos` bucket (5 MB, JPG/PNG/WebP). Storage policies reuse `can_view_ticket` / `can_add_to_ticket`, so photo access equals ticket access (AC-11). There are no update/delete policies; links are short-lived signed URLs. Repair expenses are landlord-only.
+
+## Reports, exports and reminders (Phase 5)
+- `landlord_report` and `reminder_candidates` run as the caller (security invoker), so RLS still applies, and refuse non-landlords.
+- CSV export happens in the browser from data the user can already see. Cells that look like spreadsheet formulas (`= + - @`) are prefixed with `'` to prevent formula injection.
+- Reminders are not sent by RentMate. It prepares the text; the landlord sends it from their own WhatsApp/SMS. Only the time and channel are logged.
+- The service worker caches only the app's own static files (same origin). API responses from Supabase are never cached, so no tenant data is stored on the device by RentMate.
+
+## Automated security review (supabase/tests/05_phase5_reports.sql)
+Checked on every test run: RLS enabled on every public table; anon has no table privileges; nobody has DELETE/TRUNCATE; every SECURITY DEFINER function pins `search_path`; anon can execute only `get_invitation_preview`. Cross-landlord and cross-tenant isolation is tested for every module (262 SQL tests in total).

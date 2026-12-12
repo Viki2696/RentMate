@@ -1,10 +1,11 @@
-import { Gauge, Receipt } from 'lucide-react'
+import { Download, Gauge, Receipt } from 'lucide-react'
+import { csvMoney, downloadCsv, toCsv } from '../../lib/csv'
 import { useAsync } from '../../lib/useAsync'
 import { formatDate, formatMoney } from '../../lib/format'
 import { CHARGE_LABEL, formatPeriod, sumMoney } from '../../lib/money'
 import { listCharges } from '../../services/billing'
 import { listMyMeterReadings } from '../../services/tenantPortal'
-import { Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
+import { Button, Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
 import { BalanceBadge } from '../../components/forms/BillingForms'
 
 /** Tenant: own bills and meter readings. RLS returns only this tenant's rows. */
@@ -22,7 +23,13 @@ export default function MyBills() {
 
   return (
     <>
-      <PageHeader title="My bills" description="Rent and utility bills from your landlord." />
+      <PageHeader title="My bills" description="Rent and utility bills from your landlord."
+        actions={charges.length > 0 && <Button variant="secondary" onClick={() => downloadCsv('my-rentmate-bills', toCsv(charges, [
+          { header: 'Bill', value: (c) => c.description || `${CHARGE_LABEL[c.charge_type]} ${formatPeriod(c.billing_period)}` },
+          { header: 'Month', value: (c) => c.billing_period.slice(0, 7) }, { header: 'Due date', value: (c) => c.due_date },
+          { header: 'Amount', value: (c) => csvMoney(c.amount) }, { header: 'Reduced by', value: (c) => csvMoney(c.credited) },
+          { header: 'Paid', value: (c) => csvMoney(c.paid) }, { header: 'Unpaid', value: (c) => csvMoney(c.outstanding) }, { header: 'Status', value: (c) => c.payment_status },
+        ]))}><Download className="size-4" /> Download CSV</Button>} />
       <Card className="mb-4 p-4">
         <p className="text-xs uppercase text-slate-500">You owe now</p>
         <p className={`text-2xl font-semibold ${Number(owed) > 0 ? (overdue ? 'text-red-700' : 'text-slate-900') : 'text-green-700'}`}>{formatMoney(owed)}</p>

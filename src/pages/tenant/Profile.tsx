@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { InstallApp } from '../../components/InstallApp'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -43,6 +44,7 @@ function ProfileForm({ me }: { me: Tenant }) {
   return (
     <>
       <PageHeader title="Profile" />
+      <div className="mb-4"><InstallApp /></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
           <DetailList items={[['Name', me.full_name], ['Email', session?.user.email]]} />

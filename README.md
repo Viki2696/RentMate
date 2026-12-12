@@ -4,7 +4,7 @@ Lightweight rental property and tenant management for small landlords, with a
 separate tenant portal. React + Vite + TypeScript on the front end, Supabase
 (Auth, PostgreSQL with row-level security) as the back end. No custom server.
 
-Status: **Phases 1-3 signed off; Phase 4 (maintenance requests with photos, repair expenses) built, awaiting sign-off.** See `CHANGELOG.md`.
+Status: **Phases 1-4 signed off; Phase 5 (reports, CSV/PDF export, reminders, installable app) built, awaiting sign-off.** See `CHANGELOG.md`.
 
 ## What works today (Phase 1)
 
@@ -53,6 +53,7 @@ Local email confirmation is off; sign-up logs you straight in.
 | `node e2e/ui-phase2.mjs` | Browser walkthrough of bills, partial payment + receipt, meter reading → bill, deposit, dashboard |
 | `node e2e/ui-phase3.mjs` | Browser walkthrough of move-out → final reading → deductions → approve → refund, and the tenant's bills, receipts, deposit and statement on a phone |
 | `node e2e/ui-phase4.mjs` | Browser walkthrough of a tenant raising a request with photos on a phone, landlord triage, expense and resolution |
+| `node e2e/ui-phase5.mjs` | Reports + CSV, reminders, accessibility scan (axe) and installable-app checks (needs `npm run build && npx vite preview` on :4173) |
 | `node e2e/ui-walkthrough.mjs` | Browser walkthrough on desktop and phone sizes: sign-up → property → units → tenants → shared room → invite → tenant portal → move-out (needs the dev server and Chrome) |
 
 ## Deploy

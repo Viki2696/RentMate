@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { InstallApp } from '../../components/InstallApp'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -31,6 +32,7 @@ export default function Settings() {
   return (
     <>
       <PageHeader title="Settings" description="Your landlord profile and defaults." />
+      <div className="mb-4"><InstallApp /></div>
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
           <h2 className="mb-4 font-semibold">Profile</h2>

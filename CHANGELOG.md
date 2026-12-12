@@ -1,6 +1,14 @@
 # Changelog / implementation checklist
 
-## Phase 4 – Maintenance (built 2026-12-12, awaiting owner sign-off)
+## Phase 5 – Reports and polish (built 2026-12-12, awaiting owner sign-off)
+- [x] M11 Reports: any period (this/last month, financial year Apr–Mar, calendar year, custom): collections by month/tenant/method, unpaid and overdue with days overdue, bills by type, utilities, repair expenses, occupancy, deposits, settlements, maintenance; cash summary
+- [x] M11 Export: CSV per report table, bills, payments and the tenant's own bills (Excel-friendly, formula-safe); print / save as PDF for reports, receipts and statements
+- [x] M11 Reminders: who owes or is due soon, ready-made WhatsApp message or copy, last-reminded log (sent from the landlord's own phone)
+- [x] M11 Installable app (PWA): manifest, RentMate icons, service worker caching only the app shell; install help on Settings / Profile
+- [x] Review: accessibility scan (axe, WCAG 2 A/AA) of sign-in and landlord screens with no serious issues; automated security checks; bundle split into cacheable chunks
+- [x] Tests: 32 new SQL tests (262 total), unit 37, Phase 5 browser walkthrough incl. production build
+
+## Phase 4 – Maintenance (built 2026-12-12, signed off 2026-12-12)
 - [x] M10 Tenant requests: category, title, details, up to 6 photos (shrunk in the browser, JPG/PNG/WebP, 5 MB max), replies, cancel while open
 - [x] M10 Landlord queue: filters, ticket numbers (T-0001), status, priority, assignee (vendor name/phone), resolution note required to resolve/close, landlord-raised requests (private or shared with the unit's tenant)
 - [x] M10 History: every change and reply in a timeline both sides can read
@@ -36,7 +44,6 @@
 - [x] Owner sign-off on M1–M4
 - [x] Dev Supabase project connected
 
-## Phase 5 – Reports and polish (not started)
 
 ## Known limits
 - A tenant login belongs to one landlord's tenant profile. A person renting from two landlords needs two emails (rare; revisit if needed).

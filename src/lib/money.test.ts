@@ -29,3 +29,13 @@ describe('deposit line labels', () => {
     expect(depositLineIsOut('additional')).toBe(false)
   })
 })
+
+describe('whatsapp numbers', () => {
+  it('adds the India code to 10-digit mobiles', async () => {
+    const { whatsappNumber } = await import('../services/reports')
+    expect(whatsappNumber('98765 43210')).toBe('919876543210')
+    expect(whatsappNumber('+91 98765-43210')).toBe('919876543210')
+    expect(whatsappNumber('098765 43210')).toBe('919876543210')
+    expect(whatsappNumber('12345')).toBeNull()
+  })
+})

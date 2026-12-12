@@ -4,8 +4,22 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
-  // supabase-js is most of the main chunk (~205 kB gzip); screens are code-split.
-  build: { chunkSizeWarningLimit: 800 },
+  // Screens are code-split. Libraries go in their own files so an app update does not
+  // make phones download them again.
+  build: {
+    chunkSizeWarningLimit: 400,
+    rollupOptions: {
+      output: {
+        manualChunks(id: string) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('@supabase')) return 'supabase'
+          if (/react-hook-form|zod|@hookform/.test(id)) return 'forms'
+          if (/react-router|react-dom|scheduler|[\\/]react[\\/]/.test(id)) return 'react'
+          return 'vendor'
+        },
+      },
+    },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

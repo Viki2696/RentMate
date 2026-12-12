@@ -9,7 +9,6 @@ import Signup from './pages/auth/Signup'
 import ForgotPassword from './pages/auth/ForgotPassword'
 import ResetPassword from './pages/auth/ResetPassword'
 import AcceptInvite from './pages/auth/AcceptInvite'
-import ComingSoon from './pages/ComingSoon'
 
 // Code-split each screen so phones download only what they open.
 const page = (load: () => Promise<{ default: React.ComponentType }>) => async () => ({ Component: (await load()).default })
@@ -21,7 +20,7 @@ const landlordNav: NavItem[] = [
   { to: '/app/tenants', label: 'Tenants', icon: Users },
   { to: '/app/payments', label: 'Payments & bills', icon: Wallet },
   { to: '/app/maintenance', label: 'Maintenance', icon: Wrench },
-  { to: '/app/reports', label: 'Reports', icon: FileBarChart, badge: 'Later' },
+  { to: '/app/reports', label: 'Reports', icon: FileBarChart },
   { to: '/app/settings', label: 'Settings', icon: SettingsIcon },
 ]
 const landlordMobile = [landlordNav[0], landlordNav[1], landlordNav[2], landlordNav[3], landlordNav[4]].map((n) =>
@@ -66,7 +65,7 @@ export const router = createBrowserRouter([
           { path: 'settlements/:occupancyId', lazy: page(() => import('./pages/landlord/Settlement')) },
           { path: 'maintenance', lazy: page(() => import('./pages/landlord/maintenance/Maintenance')) },
           { path: 'maintenance/:ticketId', lazy: page(() => import('./pages/landlord/maintenance/TicketDetail')) },
-          { path: 'reports', element: <ComingSoon title="Reports" phase="Phase 5" items={['Monthly collections', 'Outstanding balances', 'CSV and PDF export']} /> },
+          { path: 'reports', lazy: page(() => import('./pages/landlord/Reports')) },
           { path: 'settings', lazy: page(() => import('./pages/landlord/Settings')) },
         ],
       },
