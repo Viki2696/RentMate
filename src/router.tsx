@@ -30,8 +30,8 @@ const landlordMobile = [landlordNav[0], landlordNav[1], landlordNav[2], landlord
 
 const tenantNav: NavItem[] = [
   { to: '/portal', label: 'My rental', icon: Home, end: true },
-  { to: '/portal/bills', label: 'My bills', icon: Receipt, badge: 'Phase 3' },
-  { to: '/portal/payments', label: 'Payments', icon: Wallet, badge: 'Phase 3' },
+  { to: '/portal/bills', label: 'My bills', icon: Receipt },
+  { to: '/portal/payments', label: 'Payments', icon: Wallet },
   { to: '/portal/maintenance', label: 'Maintenance', icon: Wrench, badge: 'Phase 4' },
   { to: '/portal/profile', label: 'Profile', icon: User },
 ]
@@ -63,6 +63,7 @@ export const router = createBrowserRouter([
           { path: 'tenants/:tenantId', lazy: page(() => import('./pages/landlord/TenantDetail')) },
           { path: 'payments', lazy: page(() => import('./pages/landlord/billing/Billing')) },
           { path: 'receipts/:paymentId', lazy: async () => { const m = await import('./pages/ReceiptPage'); return { Component: () => <m.default backTo="/app/payments?tab=payments" backLabel="Payments" /> } } },
+          { path: 'settlements/:occupancyId', lazy: page(() => import('./pages/landlord/Settlement')) },
           { path: 'maintenance', element: <ComingSoon title="Maintenance" phase="Phase 4" items={['Ticket queue', 'Priority and status', 'Resolution notes', 'Repair expenses']} /> },
           { path: 'reports', element: <ComingSoon title="Reports" phase="Phase 5" items={['Monthly collections', 'Outstanding balances', 'CSV and PDF export']} /> },
           { path: 'settings', lazy: page(() => import('./pages/landlord/Settings')) },
@@ -78,8 +79,10 @@ export const router = createBrowserRouter([
         element: <AppShell items={tenantNav} mobileItems={tenantNav} areaLabel="Tenant" />,
         children: [
           { index: true, lazy: page(() => import('./pages/tenant/MyRental')) },
-          { path: 'bills', element: <ComingSoon title="My bills" phase="Phase 3" items={['Rent and utility charges', 'Current balance']} /> },
-          { path: 'payments', element: <ComingSoon title="Payments" phase="Phase 3" items={['Receipts', 'Payment history']} /> },
+          { path: 'bills', lazy: page(() => import('./pages/tenant/MyBills')) },
+          { path: 'payments', lazy: page(() => import('./pages/tenant/MyPayments')) },
+          { path: 'receipts/:paymentId', lazy: async () => { const m = await import('./pages/ReceiptPage'); return { Component: () => <m.default backTo="/portal/payments" backLabel="Payments" /> } } },
+          { path: 'settlement/:occupancyId', lazy: page(() => import('./pages/tenant/MySettlement')) },
           { path: 'maintenance', element: <ComingSoon title="Maintenance" phase="Phase 4" items={['Raise a request with photos', 'Follow its status']} /> },
           { path: 'profile', lazy: page(() => import('./pages/tenant/Profile')) },
         ],

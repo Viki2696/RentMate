@@ -13,6 +13,7 @@ import { Badge, Button, Card, cx, EmptyState, ErrorBanner, Modal, PageHeader, Se
 import { AddChargeForm, BalanceBadge, CreditForm, MeterForm, PaymentForm, ReadingForm, ReasonForm } from '../../../components/forms/BillingForms'
 import { supabase } from '../../../lib/supabase'
 import { unwrap } from '../../../lib/errors'
+import { listUnsettledMoveOuts } from '../../../services/settlement'
 
 type Tab = 'bills' | 'payments' | 'meters' | 'deposits'
 const tabs: { id: Tab; label: string }[] = [
@@ -211,7 +212,7 @@ function PaymentsTab({ period, setPeriod, refresh }: { period: string; setPeriod
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <MonthPicker period={period} setPeriod={setPeriod} />
-        <p className="text-sm text-slate-600">Received in {formatPeriod(period)}: <strong>{formatMoney(sumMoney(recorded.map((p) => p.amount)))}</strong></p>
+        <p className="text-sm text-slate-600">Received in {formatPeriod(period)}: <strong>{formatMoney(sumMoney(recorded.filter((p) => p.source === 'tenant').map((p) => p.amount)))}</strong></p>
       </div>
       {msg && <div className="mb-3"><ErrorBanner message={msg} /></div>}
       {loading && !data && <Spinner />}
@@ -229,13 +230,13 @@ function PaymentsTab({ period, setPeriod, refresh }: { period: string; setPeriod
                   <td className="px-3 py-2"><Link to={`/app/receipts/${p.id}`} className="text-brand-700 underline">{receiptNo(p.receipt_number)}</Link></td>
                   <td className="px-3 py-2">{p.tenant.full_name}</td>
                   <td className="hidden whitespace-nowrap px-3 py-2 sm:table-cell">{formatDate(p.payment_date)}</td>
-                  <td className="hidden px-3 py-2 sm:table-cell">{METHOD_LABEL[p.method]}{p.reference && <span className="block text-xs text-slate-500">{p.reference}</span>}</td>
+                  <td className="hidden px-3 py-2 sm:table-cell">{p.source === 'deposit' ? 'From deposit' : METHOD_LABEL[p.method]}{p.reference && <span className="block text-xs text-slate-500">{p.reference}</span>}</td>
                   <td className="px-3 py-2 text-right">{formatMoney(p.amount)}{p.status === 'recorded' && Number(p.unallocated) > 0 && <span className="block text-xs text-amber-700 no-underline">{formatMoney(p.unallocated)} advance</span>}</td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
                     {p.status === 'recorded' ? (
                       <>
                         {Number(p.unallocated) > 0 && <button className="text-xs text-brand-700 underline" onClick={async () => { setMsg(null); try { await allocatePayment(p.id); await reload() } catch (e) { setMsg(friendlyError(e)) } }}>Apply advance</button>}
-                        <button className="ml-3 text-xs text-red-700 underline" onClick={() => setReversing(p.id)}>Reverse</button>
+                        {p.source === 'tenant' && <button className="ml-3 text-xs text-red-700 underline" onClick={() => setReversing(p.id)}>Reverse</button>}
                       </>
                     ) : <Badge>Reversed</Badge>}
                   </td>
@@ -286,6 +287,28 @@ function MetersTab({ refresh, onAdd }: { refresh: number; onAdd: () => void }) {
 }
 
 function DepositsTab() {
+  const pending = useAsync(() => listUnsettledMoveOuts(), [])
+  return (
+    <>
+      {pending.data && pending.data.length > 0 && (
+        <Card className="mb-4 p-4">
+          <h2 className="mb-2 text-sm font-semibold">Moved out, deposit not settled</h2>
+          <ul className="divide-y divide-slate-100 text-sm">
+            {pending.data.map((o) => (
+              <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span>{o.tenant.full_name} <span className="text-slate-500">· {o.unit.property.name} {o.unit.label} · moved out {formatDate(o.move_out_date)}</span></span>
+                <Link to={`/app/settlements/${o.id}`} className="text-brand-700 underline">Settle deposit</Link>
+              </li>
+            ))}
+          </ul>
+        </Card>
+      )}
+      <DepositBalances />
+    </>
+  )
+}
+
+function DepositBalances() {
   const { data, error, loading, reload } = useAsync(async () => {
     const [balances, occs] = await Promise.all([
       listDepositBalances(),

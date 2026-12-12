@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router'
 import { FilePlus2, Gauge, Landmark, Plus, Wallet } from 'lucide-react'
 import { useAsync } from '../lib/useAsync'
 import { formatDate, formatMoney } from '../lib/format'
-import { CHARGE_LABEL, formatPeriod, fromPaise, METHOD_LABEL, receiptNo, sumMoney, toPaise } from '../lib/money'
+import { CHARGE_LABEL, depositLineIsOut, depositLineLabel, formatPeriod, fromPaise, METHOD_LABEL, receiptNo, sumMoney, toPaise } from '../lib/money'
 import type { OccupancyWithUnit } from '../lib/types'
 import {
   getDepositBalance, listCharges, listDepositTransactions, listMeters, listPayments, reverseDeposit, type MeterWithLast,
@@ -76,7 +76,7 @@ export function TenantAccount({ tenantId, current }: { tenantId: string; current
               {payments.slice(0, 6).map((p) => (
                 <li key={p.id} className={`flex items-center justify-between gap-2 py-2 ${p.status === 'reversed' ? 'text-slate-400 line-through' : ''}`}>
                   <Link to={`/app/receipts/${p.id}`} className="text-brand-700 underline">{receiptNo(p.receipt_number)}</Link>
-                  <span className="text-slate-600">{formatDate(p.payment_date)} · {METHOD_LABEL[p.method]}</span>
+                  <span className="text-slate-600">{formatDate(p.payment_date)} · {p.source === 'deposit' ? 'From deposit' : METHOD_LABEL[p.method]}</span>
                   <span className="font-medium">{formatMoney(p.amount)}</span>
                 </li>
               ))}
@@ -94,11 +94,11 @@ export function TenantAccount({ tenantId, current }: { tenantId: string; current
               <ul className="divide-y divide-slate-100 text-sm">
                 {depositTxns.map((d) => (
                   <li key={d.id} className={`flex items-center justify-between gap-2 py-2 ${reversedIds.has(d.id) ? 'text-slate-400 line-through' : ''}`}>
-                    <span className="capitalize">{d.type}{d.reason && <span className="block text-xs normal-case text-slate-500">{d.reason}</span>}</span>
+                    <span>{depositLineLabel(d)}{d.reason && <span className="block text-xs text-slate-500">{d.reason}</span>}</span>
                     <span className="text-slate-600">{formatDate(d.transaction_date)}</span>
                     <span className="flex items-center gap-2">
-                      <span className="font-medium">{d.type === 'reversal' ? '−' : ''}{formatMoney(d.amount)}</span>
-                      {d.type !== 'reversal' && !reversedIds.has(d.id) && <button className="text-xs text-red-700 underline" onClick={() => setReversingDeposit(d.id)}>Reverse</button>}
+                      <span className="font-medium">{depositLineIsOut(d.type) ? '−' : ''}{formatMoney(d.amount)}</span>
+                      {(d.type === 'received' || d.type === 'additional') && !d.from_charge_id && !reversedIds.has(d.id) && <button className="text-xs text-red-700 underline" onClick={() => setReversingDeposit(d.id)}>Reverse</button>}
                     </span>
                   </li>
                 ))}

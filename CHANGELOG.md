@@ -1,6 +1,14 @@
 # Changelog / implementation checklist
 
-## Phase 2 – Rent and utilities (built 2026-12-12, awaiting owner sign-off)
+## Phase 3 – Move-out settlement and tenant portal (built 2026-12-12, awaiting owner sign-off)
+- [x] M8 Settlement: after move-out, final meter readings and close meters, deductions (category, amount, reason, evidence; removable until approval), live preview, approval locks everything in one transaction
+- [x] M8 Maths, each item counted once: deposit held + rent already paid for days after move-out - unpaid bills - deductions; never clamped (tenant can owe); deposit pays bills first; deduction beyond the deposit becomes a bill
+- [x] M8 Refund: recorded separately with date, method, reference; printable move-out statement for both sides
+- [x] M8 Guards: no deposit entries, deductions, reversals or second approval after settlement; deposit payments cannot be reversed; "collected" excludes deposit applied to bills
+- [x] M9 Tenant portal: my bills (with status and meter readings), receipts, deposit ledger, move-out statement (draft and final)
+- [x] Tests: 56 new SQL tests (177 total), unit 33, API 23, browser walkthroughs of Phases 1-3 (desktop + phone)
+
+## Phase 2 – Rent and utilities (built 2026-12-12, signed off 2026-12-12)
 - [x] M5 Rent: one-click monthly rent per tenancy, idempotent; part months charged by days stayed (owner decision); auto-credit on move-out
 - [x] M5 Payments: full/partial, oldest-first or chosen allocation, advances, reversal with reason, printable receipts (RM-000001)
 - [x] M5 Corrections: void unpaid bills, credits with reason; no edits or deletes of money rows
@@ -18,7 +26,6 @@
 - [x] Owner sign-off on M1–M4
 - [x] Dev Supabase project connected
 
-## Phase 3 – Tenant portal and settlement (not started)
 ## Phase 4 – Maintenance (not started)
 ## Phase 5 – Reports and polish (not started)
 

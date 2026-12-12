@@ -122,6 +122,8 @@ export interface PaymentBalance {
   created_at: string
   allocated: string
   unallocated: string
+  /** 'deposit' = security deposit applied to bills at move-out settlement. */
+  source: 'tenant' | 'deposit'
 }
 
 export interface Meter {
@@ -163,6 +165,10 @@ export interface DepositTransaction {
   reference: string
   reason: string
   reverses_id: string | null
+  category: DeductionCategory | null
+  payment_id: string | null
+  /** Set when rent paid for days after move-out was moved into the deposit at settlement. */
+  from_charge_id: string | null
   created_at: string
 }
 
@@ -174,4 +180,65 @@ export interface DepositBalance {
   deducted: string
   refunded: string
   held: string
+}
+
+// ---------------------------------------------------------------- Phase 3: settlement
+export type DeductionCategory = 'applied_to_dues' | 'damage' | 'cleaning' | 'repair' | 'missing_item' | 'other'
+
+export interface SettlementDeduction {
+  id: string
+  occupancy_id: string
+  tenant_id: string
+  category: Exclude<DeductionCategory, 'applied_to_dues'>
+  amount: string
+  reason: string
+  evidence_note: string
+  status: 'proposed' | 'approved' | 'withdrawn'
+  created_at: string
+}
+
+/** Returned by settlement_preview(); numbers arrive as JSON numbers. */
+export interface SettlementPreview {
+  occupancy_id: string
+  tenant_id: string
+  move_in_date: string
+  move_out_date: string | null
+  status: OccupancyStatus
+  deposit_agreed: number
+  deposit_received: number
+  deposit_held: number
+  rent_overpaid: { charge_id: string; description: string; billing_period: string; amount: number }[]
+  rent_overpaid_total: number
+  advance_unallocated: number
+  unpaid_charges: { charge_id: string; description: string; charge_type: ChargeType; billing_period: string; due_date: string; outstanding: number }[]
+  unpaid_total: number
+  deductions: { id: string; category: DeductionCategory; amount: number; reason: string; evidence_note: string }[]
+  deductions_total: number
+  net: number
+  refund_due: number
+  tenant_payable: number
+  open_meters: number
+  settled: boolean
+}
+
+export interface Settlement {
+  id: string
+  owner_id: string
+  occupancy_id: string
+  tenant_id: string
+  deposit_held: string
+  rent_overpaid: string
+  unpaid_dues: string
+  deductions_total: string
+  applied_to_dues: string
+  extra_charged: string
+  refund_due: string
+  tenant_payable: string
+  net: string
+  statement: SettlementPreview
+  status: 'refund_pending' | 'closed'
+  approved_at: string
+  refund_txn_id: string | null
+  refunded_at: string | null
+  note: string
 }

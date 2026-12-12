@@ -53,7 +53,7 @@ export default function ReceiptPage({ backTo, backLabel }: { backTo: string; bac
           </tbody>
           <tfoot className="border-t-2 border-slate-300 font-semibold"><tr><td className="py-2">Total received</td><td className="py-2 text-right">{formatMoney(payment.amount)}</td></tr></tfoot>
         </table>
-        <p className="text-sm text-slate-600">Paid by {METHOD_LABEL[payment.method]}{payment.reference ? ` · Ref ${payment.reference}` : ''}</p>
+        <p className="text-sm text-slate-600">{payment.source === 'deposit' ? 'Paid from the security deposit at move-out' : <>Paid by {METHOD_LABEL[payment.method]}{payment.reference ? ` · Ref ${payment.reference}` : ''}</>}</p>
         {payment.notes && <p className="mt-1 text-sm text-slate-600">{payment.notes}</p>}
         {reversed && <p className="mt-3 rounded bg-red-50 p-2 text-sm text-red-800">Reversed on {formatDateTime(payment.reversed_at)}: {payment.reversal_reason}</p>}
         <p className="mt-6 text-xs text-slate-400">Recorded in RentMate by the landlord. This receipt confirms the landlord recorded the payment; RentMate does not process payments.</p>

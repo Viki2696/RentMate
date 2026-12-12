@@ -151,11 +151,12 @@ export async function getReceipt(paymentId: string): Promise<Receipt> {
 // ---------------------------------------------------------------- meters
 export type MeterWithLast = Meter & { last: MeterReading | null; tenant: TenantRef; unitLabel: string; propertyName: string }
 
-export async function listMeters(opts: { tenantId?: string; activeOnly?: boolean } = {}): Promise<MeterWithLast[]> {
+export async function listMeters(opts: { tenantId?: string; occupancyId?: string; activeOnly?: boolean } = {}): Promise<MeterWithLast[]> {
   let q = supabase.from('meters')
     .select('*, tenant:tenants(id, full_name), occupancy:occupancies(unit:units(label, property:properties(name)))')
     .order('meter_type')
   if (opts.tenantId) q = q.eq('tenant_id', opts.tenantId)
+  if (opts.occupancyId) q = q.eq('occupancy_id', opts.occupancyId)
   if (opts.activeOnly) q = q.is('active_to', null)
   type R = Meter & { tenant: TenantRef; occupancy: { unit: { label: string; property: { name: string } } } }
   const meters = unwrap(await q) as unknown as R[]

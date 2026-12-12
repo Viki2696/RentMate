@@ -141,7 +141,7 @@ export function AssignForm({ unitId, tenantId, onDone, onCancel }: { unitId?: st
         <Field label="Rent due day of month" htmlFor="a-due" error={e.rent_due_day?.message} hint="1 to 28">
           <Input id="a-due" type="number" min={1} max={28} inputMode="numeric" aria-invalid={!!e.rent_due_day} {...register('rent_due_day')} />
         </Field>
-        <Field label="Security deposit agreed (₹)" htmlFor="a-dep" error={e.deposit_agreed?.message} hint="Deposit payments are recorded in Phase 2">
+        <Field label="Security deposit agreed (₹)" htmlFor="a-dep" error={e.deposit_agreed?.message} hint="Record the deposit when you receive it, from the tenant's page">
           <Input id="a-dep" inputMode="decimal" aria-invalid={!!e.deposit_agreed} {...register('deposit_agreed')} />
         </Field>
         <Field label="Agreement reference (optional)" htmlFor="a-ref" error={e.agreement_reference?.message}>

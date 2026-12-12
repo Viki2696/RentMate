@@ -17,3 +17,15 @@ describe('money helpers', () => {
   })
   it('formats receipt numbers', () => expect(receiptNo(42)).toBe('RM-000042'))
 })
+
+describe('deposit line labels', () => {
+  it('names settlement lines plainly', async () => {
+    const { depositLineLabel, depositLineIsOut } = await import('./money')
+    expect(depositLineLabel({ type: 'received', category: null, from_charge_id: null })).toBe('Received')
+    expect(depositLineLabel({ type: 'deduction', category: 'applied_to_dues', from_charge_id: null })).toBe('Deduction · Unpaid bills')
+    expect(depositLineLabel({ type: 'deduction', category: 'missing_item', from_charge_id: null })).toBe('Deduction · Missing item')
+    expect(depositLineLabel({ type: 'additional', category: null, from_charge_id: 'x' })).toBe('Rent paid for days after move-out')
+    expect(depositLineIsOut('refund')).toBe(true)
+    expect(depositLineIsOut('additional')).toBe(false)
+  })
+})

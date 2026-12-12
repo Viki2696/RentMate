@@ -1,3 +1,4 @@
+import { Link } from 'react-router'
 import { Home, Phone } from 'lucide-react'
 import { useAsync } from '../../lib/useAsync'
 import { formatDate, formatMoney, ordinal } from '../../lib/format'
@@ -57,7 +58,7 @@ export default function MyRental() {
               {past.map((o) => (
                 <li key={o.id} className="flex flex-wrap justify-between gap-2 px-4 py-2">
                   <span>{o.unit.property.name} · {o.unit.label}</span>
-                  <span className="flex items-center gap-2 text-slate-600">{formatDate(o.move_in_date)} – {formatDate(o.move_out_date)} <StatusBadge status={o.status} /></span>
+                  <span className="flex items-center gap-2 text-slate-600">{formatDate(o.move_in_date)} – {formatDate(o.move_out_date)} <StatusBadge status={o.status} /> <Link to={`/portal/settlement/${o.id}`} className="text-xs text-brand-700 underline">Move-out statement</Link></span>
                 </li>
               ))}
             </ul>

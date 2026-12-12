@@ -359,7 +359,7 @@ export function MeterForm({ occupancyId, moveInDate, onDone, onCancel }: { occup
   )
 }
 
-export function ReadingForm({ meter, onDone, onCancel }: { meter: MeterWithLast; onDone: () => void; onCancel: () => void }) {
+export function ReadingForm({ meter, defaultDate, onDone, onCancel }: { meter: MeterWithLast; defaultDate?: string; onDone: () => void; onCancel: () => void }) {
   const prevValue = meter.last?.reading_value ?? meter.initial_reading
   const prevDate = meter.last?.reading_date ?? meter.active_from
   const [error, setError] = useState<string | null>(null)
@@ -374,7 +374,7 @@ export function ReadingForm({ meter, onDone, onCancel }: { meter: MeterWithLast;
     corrected_consumption: z.string().trim(),
   })
   type V = z.infer<typeof schema>
-  const today = todayISO()
+  const today = defaultDate && defaultDate <= todayISO() ? defaultDate : todayISO()
   const defaultPeriod = (() => {
     const d = new Date(`${today}T00:00:00Z`)
     d.setUTCDate(d.getUTCDate() - 1)
@@ -488,7 +488,7 @@ export function DepositForm({ occupancyId, suggested, onDone, onCancel }: { occu
         <Field label="Reference" htmlFor="d-ref"><Input id="d-ref" {...register('reference')} /></Field>
         <Field label="Note" htmlFor="d-note"><Input id="d-note" {...register('note')} /></Field>
       </div>
-      <p className="text-xs text-slate-500">Deductions and refunds are handled at move-out settlement (Phase 3).</p>
+      <p className="text-xs text-slate-500">Deductions and refunds are handled when the tenant moves out, under Settle deposit.</p>
       <FormActions onCancel={onCancel} submitLabel="Save deposit" loading={formState.isSubmitting} />
     </form>
   )

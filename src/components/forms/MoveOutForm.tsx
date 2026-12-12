@@ -8,7 +8,7 @@ import type { Occupancy } from '../../lib/types'
 import { moveOut } from '../../services/occupancies'
 import { Button, ErrorBanner, Field, Input, Textarea } from '../ui'
 
-export function MoveOutForm({ occupancy, tenantName, onDone, onCancel }: { occupancy: Occupancy; tenantName: string; onDone: () => void; onCancel: () => void }) {
+export function MoveOutForm({ occupancy, tenantName, onDone, onCancel }: { occupancy: Occupancy; tenantName: string; onDone: (occupancyId: string) => void; onCancel: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const schema = z.object({
     move_out_date: z.iso.date('Choose a date').refine((d) => d >= occupancy.move_in_date, 'Must be on or after the move-in date'),
@@ -22,7 +22,7 @@ export function MoveOutForm({ occupancy, tenantName, onDone, onCancel }: { occup
     setError(null)
     try {
       await moveOut(occupancy.id, v.move_out_date, v.notes)
-      onDone()
+      onDone(occupancy.id)
     } catch (e) {
       setError(friendlyError(e))
     }
@@ -39,7 +39,7 @@ export function MoveOutForm({ occupancy, tenantName, onDone, onCancel }: { occup
       <Field label="Notes" htmlFor="mo-notes">
         <Textarea id="mo-notes" rows={2} {...register('notes')} />
       </Field>
-      <p className="text-xs text-slate-500">Final meter readings and deposit settlement are added in Phases 2 and 3.</p>
+      <p className="text-xs text-slate-500">Rent for this month is reduced to the days stayed (the move-out day is not counted). Next you will take final meter readings and settle the deposit.</p>
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
         <Button type="submit" variant="danger" loading={formState.isSubmitting}>Confirm move-out</Button>

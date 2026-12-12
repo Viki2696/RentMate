@@ -53,3 +53,24 @@ export function addMonths(period: string, n: number): string {
 export function receiptNo(n: number): string {
   return `RM-${String(n).padStart(6, '0')}`
 }
+
+export const DEDUCTION_LABEL: Record<string, string> = {
+  applied_to_dues: 'Unpaid bills',
+  damage: 'Damage',
+  cleaning: 'Cleaning',
+  repair: 'Repair',
+  missing_item: 'Missing item',
+  other: 'Other',
+}
+
+/** Label for a deposit ledger line, e.g. "Received", "Deduction · Cleaning". */
+export function depositLineLabel(d: { type: string; category: string | null; from_charge_id: string | null }): string {
+  if (d.from_charge_id) return 'Rent paid for days after move-out'
+  if (d.type === 'deduction') return `Deduction · ${DEDUCTION_LABEL[d.category ?? 'other']}`
+  return d.type.charAt(0).toUpperCase() + d.type.slice(1)
+}
+
+/** True for deposit lines that take money out of the deposit. */
+export function depositLineIsOut(type: string): boolean {
+  return type === 'deduction' || type === 'refund' || type === 'reversal'
+}

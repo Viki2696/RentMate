@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useNavigate, useParams } from 'react-router'
 import { Archive, ArchiveRestore, Check, ChevronLeft, Copy, Home, LogOut, Mail, Pencil } from 'lucide-react'
 import { useAsync } from '../../lib/useAsync'
 import { friendlyError } from '../../lib/errors'
@@ -7,6 +7,7 @@ import { formatDate, formatDateTime, formatMoney, ordinal } from '../../lib/form
 import type { OccupancyWithUnit } from '../../lib/types'
 import { createInvitation, getTenant, listInvitations, revokeInvitation, updateTenant } from '../../services/tenants'
 import { listTenantOccupancies } from '../../services/occupancies'
+import { listSettlements } from '../../services/settlement'
 import { Badge, Button, Card, DetailList, ErrorBanner, Field, Input, Modal, PageHeader, Spinner, StatusBadge } from '../../components/ui'
 import { TenantForm } from '../../components/forms/TenantForm'
 import { AssignForm } from '../../components/forms/AssignForm'
@@ -15,13 +16,16 @@ import { TenantAccount } from '../../components/TenantAccount'
 
 export default function TenantDetail() {
   const { tenantId = '' } = useParams()
+  const navigate = useNavigate()
   const [modal, setModal] = useState<'edit' | 'assign' | 'invite' | null>(null)
   const [movingOut, setMovingOut] = useState<OccupancyWithUnit | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const { data, error, loading, reload } = useAsync(
     async () => {
-      const [tenant, occupancies, invitations] = await Promise.all([getTenant(tenantId), listTenantOccupancies(tenantId), listInvitations(tenantId)])
-      return { tenant, occupancies, invitations }
+      const [tenant, occupancies, invitations, settlements] = await Promise.all([
+        getTenant(tenantId), listTenantOccupancies(tenantId), listInvitations(tenantId), listSettlements(),
+      ])
+      return { tenant, occupancies, invitations, settlements: new Map(settlements.map((s) => [s.occupancy_id, s])) }
     },
     [tenantId],
   )
@@ -29,7 +33,8 @@ export default function TenantDetail() {
   if (loading && !data) return <Spinner />
   if (error) return <ErrorBanner message={error} onRetry={reload} />
   if (!data) return null
-  const { tenant, occupancies, invitations } = data
+  const { tenant, occupancies, invitations, settlements } = data
+  const unsettled = occupancies.filter((o) => o.status === 'vacated' && !settlements.has(o.id))
   const current = occupancies.find((o) => o.status === 'active')
   const pending = invitations.find((i) => !i.accepted_at && !i.revoked_at && new Date(i.expires_at) > new Date())
 
@@ -79,6 +84,13 @@ export default function TenantDetail() {
         {tenant.notes && <p className="mt-4 whitespace-pre-wrap text-sm text-slate-700">{tenant.notes}</p>}
       </Card>
 
+      {unsettled.map((o) => (
+        <Card key={o.id} className="mb-4 flex flex-wrap items-center justify-between gap-2 border-amber-300 bg-amber-50 p-4">
+          <p className="text-sm text-amber-900">Moved out of {o.unit.property.name} · {o.unit.label} on {formatDate(o.move_out_date)}. The deposit is not settled yet.</p>
+          <Link to={`/app/settlements/${o.id}`} className="inline-flex min-h-10 items-center rounded-lg bg-brand-700 px-4 text-sm font-medium text-white hover:bg-brand-800">Settle deposit</Link>
+        </Card>
+      ))}
+
       {current && (
         <>
           <h2 className="mb-3 font-semibold">Current tenancy</h2>
@@ -106,7 +118,7 @@ export default function TenantDetail() {
         <Card className="mb-6 overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-              <tr><th className="px-4 py-2">Unit</th><th className="px-4 py-2">In</th><th className="px-4 py-2">Out</th><th className="px-4 py-2">Status</th><th className="hidden px-4 py-2 text-right sm:table-cell">Rent</th></tr>
+              <tr><th className="px-4 py-2">Unit</th><th className="px-4 py-2">In</th><th className="px-4 py-2">Out</th><th className="px-4 py-2">Status</th><th className="hidden px-4 py-2 text-right sm:table-cell">Rent</th><th className="px-4 py-2"><span className="sr-only">Deposit</span></th></tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {occupancies.map((o) => (
@@ -116,6 +128,13 @@ export default function TenantDetail() {
                   <td className="whitespace-nowrap px-4 py-2">{formatDate(o.move_out_date)}</td>
                   <td className="px-4 py-2"><StatusBadge status={o.status} /></td>
                   <td className="hidden px-4 py-2 text-right sm:table-cell">{formatMoney(o.agreed_rent)}</td>
+                  <td className="whitespace-nowrap px-4 py-2 text-right">
+                    {o.status === 'vacated' && (
+                      <Link to={`/app/settlements/${o.id}`} className="text-xs text-brand-700 underline">
+                        {settlements.has(o.id) ? (settlements.get(o.id)!.status === 'refund_pending' ? 'Refund pending' : 'Statement') : 'Settle deposit'}
+                      </Link>
+                    )}
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -152,7 +171,7 @@ export default function TenantDetail() {
         <InviteDialog tenantId={tenant.id} defaultEmail={tenant.email ?? ''} />
       </Modal>
       <Modal open={!!movingOut} onClose={() => setMovingOut(null)} title="Move out tenant">
-        {movingOut && <MoveOutForm occupancy={movingOut} tenantName={tenant.full_name} onCancel={() => setMovingOut(null)} onDone={() => { setMovingOut(null); void reload() }} />}
+        {movingOut && <MoveOutForm occupancy={movingOut} tenantName={tenant.full_name} onCancel={() => setMovingOut(null)} onDone={(id) => { setMovingOut(null); navigate(`/app/settlements/${id}`) }} />}
       </Modal>
     </>
   )

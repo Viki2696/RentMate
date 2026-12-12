@@ -1,0 +1,79 @@
+import { Gauge, Receipt } from 'lucide-react'
+import { useAsync } from '../../lib/useAsync'
+import { formatDate, formatMoney } from '../../lib/format'
+import { CHARGE_LABEL, formatPeriod, sumMoney } from '../../lib/money'
+import { listCharges } from '../../services/billing'
+import { listMyMeterReadings } from '../../services/tenantPortal'
+import { Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
+import { BalanceBadge } from '../../components/forms/BillingForms'
+
+/** Tenant: own bills and meter readings. RLS returns only this tenant's rows. */
+export default function MyBills() {
+  const { data, error, loading, reload } = useAsync(async () => {
+    const [charges, meters] = await Promise.all([listCharges(), listMyMeterReadings()])
+    return { charges, meters }
+  }, [])
+  if (loading) return <Spinner />
+  if (error) return <ErrorBanner message={error} onRetry={reload} />
+  const { charges, meters } = data!
+  const unpaid = charges.filter((c) => Number(c.outstanding) > 0)
+  const owed = sumMoney(unpaid.map((c) => c.outstanding))
+  const overdue = unpaid.some((c) => c.payment_status === 'overdue')
+
+  return (
+    <>
+      <PageHeader title="My bills" description="Rent and utility bills from your landlord." />
+      <Card className="mb-4 p-4">
+        <p className="text-xs uppercase text-slate-500">You owe now</p>
+        <p className={`text-2xl font-semibold ${Number(owed) > 0 ? (overdue ? 'text-red-700' : 'text-slate-900') : 'text-green-700'}`}>{formatMoney(owed)}</p>
+        <p className="text-sm text-slate-600">{Number(owed) > 0 ? `${unpaid.length} unpaid ${unpaid.length === 1 ? 'bill' : 'bills'}${overdue ? ', some overdue' : ''}. Pay your landlord directly; they will record it here.` : 'All paid up. Thank you!'}</p>
+      </Card>
+
+      {charges.length === 0 ? (
+        <EmptyState icon={<Receipt className="size-10" />} title="No bills yet" description="Your landlord has not issued any bills." />
+      ) : (
+        <Card className="mb-6 overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr><th className="px-3 py-2">Bill</th><th className="hidden px-3 py-2 sm:table-cell">Due</th><th className="px-3 py-2 text-right">Amount</th><th className="px-3 py-2 text-right">Unpaid</th><th className="px-3 py-2">Status</th></tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {charges.map((c) => (
+                <tr key={c.charge_id}>
+                  <td className="px-3 py-2">{c.description || `${CHARGE_LABEL[c.charge_type]} ${formatPeriod(c.billing_period)}`}<span className="block text-xs text-slate-500 sm:hidden">Due {formatDate(c.due_date)}</span>{Number(c.credited) > 0 && <span className="block text-xs text-slate-500">Reduced by {formatMoney(c.credited)}</span>}</td>
+                  <td className="hidden whitespace-nowrap px-3 py-2 sm:table-cell">{formatDate(c.due_date)}</td>
+                  <td className="px-3 py-2 text-right">{formatMoney(c.amount)}</td>
+                  <td className="px-3 py-2 text-right font-medium">{formatMoney(c.outstanding)}</td>
+                  <td className="px-3 py-2"><BalanceBadge status={c.payment_status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+      )}
+
+      {meters.length > 0 && (
+        <>
+          <h2 className="mb-3 font-semibold">Meter readings</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {meters.map((m) => (
+              <Card key={m.id} className="p-4">
+                <p className="mb-2 flex items-center gap-2 font-medium capitalize"><Gauge className="size-4" /> {m.meter_type} <span className="font-normal normal-case text-slate-500">{m.meter_number} · ₹{Number(m.rate)}/{m.unit_of_measure}{m.active_to ? ` · closed ${formatDate(m.active_to)}` : ''}</span></p>
+                {m.readings.length === 0 ? <p className="text-sm text-slate-500">Starting reading {m.initial_reading} on {formatDate(m.active_from)}.</p> : (
+                  <ul className="divide-y divide-slate-100 text-sm">
+                    {m.readings.slice(0, 6).map((r) => (
+                      <li key={r.id} className="flex justify-between gap-2 py-1.5">
+                        <span>{formatDate(r.reading_date)}</span>
+                        <span className="text-slate-600">{r.reading_value} <span className="text-xs">({Number(r.consumption)} used)</span></span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </Card>
+            ))}
+          </div>
+        </>
+      )}
+    </>
+  )
+}

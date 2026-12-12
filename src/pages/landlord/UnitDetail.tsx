@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams } from 'react-router'
+import { Link, useParams, useNavigate } from 'react-router'
 import { Archive, ArchiveRestore, ChevronLeft, LogOut, Pencil, UserPlus, Users } from 'lucide-react'
 import { useAsync } from '../../lib/useAsync'
 import { friendlyError } from '../../lib/errors'
@@ -13,6 +13,7 @@ import { AssignForm } from '../../components/forms/AssignForm'
 import { MoveOutForm } from '../../components/forms/MoveOutForm'
 
 export default function UnitDetail() {
+  const navigate = useNavigate()
   const { unitId = '' } = useParams()
   const [modal, setModal] = useState<'edit' | 'assign' | null>(null)
   const [movingOut, setMovingOut] = useState<OccupancyWithTenant | null>(null)
@@ -130,7 +131,7 @@ export default function UnitDetail() {
       </Modal>
       <Modal open={!!movingOut} onClose={() => setMovingOut(null)} title="Move out tenant">
         {movingOut && (
-          <MoveOutForm occupancy={movingOut} tenantName={movingOut.tenant.full_name} onCancel={() => setMovingOut(null)} onDone={() => { setMovingOut(null); void reload() }} />
+          <MoveOutForm occupancy={movingOut} tenantName={movingOut.tenant.full_name} onCancel={() => setMovingOut(null)} onDone={(id) => { setMovingOut(null); navigate(`/app/settlements/${id}`) }} />
         )}
       </Modal>
     </>
