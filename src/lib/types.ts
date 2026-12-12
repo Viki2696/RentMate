@@ -242,3 +242,68 @@ export interface Settlement {
   refunded_at: string | null
   note: string
 }
+
+// ---------------------------------------------------------------- Phase 4: maintenance
+export type TicketCategory = 'plumbing' | 'electrical' | 'appliance' | 'furniture' | 'cleaning' | 'pest_control' | 'internet' | 'other'
+export type TicketPriority = 'low' | 'normal' | 'high' | 'urgent'
+export type TicketStatus = 'open' | 'in_progress' | 'on_hold' | 'resolved' | 'closed' | 'cancelled'
+
+export interface Ticket {
+  id: string
+  ticket_number: number
+  owner_id: string
+  property_id: string
+  unit_id: string
+  occupancy_id: string | null
+  tenant_id: string | null
+  category: TicketCategory
+  title: string
+  description: string
+  priority: TicketPriority
+  status: TicketStatus
+  assignee: string
+  resolution_note: string
+  created_by: string
+  created_at: string
+  updated_at: string
+  resolved_at: string | null
+  closed_at: string | null
+}
+
+export interface TicketEvent {
+  id: string
+  ticket_id: string
+  actor_id: string
+  actor_role: UserRole
+  event_type: 'created' | 'status' | 'priority' | 'assignee' | 'resolution' | 'comment' | 'photo'
+  from_value: string | null
+  to_value: string | null
+  message: string
+  created_at: string
+}
+
+export interface TicketAttachment {
+  id: string
+  ticket_id: string
+  storage_path: string
+  file_type: string
+  file_size: number
+  uploaded_by: string
+  created_at: string
+}
+
+export interface RepairExpense {
+  id: string
+  property_id: string
+  unit_id: string | null
+  ticket_id: string | null
+  expense_date: string
+  amount: string
+  vendor: string
+  description: string
+  method: PaymentMethod
+  reference: string
+  status: 'recorded' | 'void'
+  void_reason: string | null
+  created_at: string
+}

@@ -1,6 +1,16 @@
 # Changelog / implementation checklist
 
-## Phase 3 – Move-out settlement and tenant portal (built 2026-12-12, awaiting owner sign-off)
+## Phase 4 – Maintenance (built 2026-12-12, awaiting owner sign-off)
+- [x] M10 Tenant requests: category, title, details, up to 6 photos (shrunk in the browser, JPG/PNG/WebP, 5 MB max), replies, cancel while open
+- [x] M10 Landlord queue: filters, ticket numbers (T-0001), status, priority, assignee (vendor name/phone), resolution note required to resolve/close, landlord-raised requests (private or shared with the unit's tenant)
+- [x] M10 History: every change and reply in a timeline both sides can read
+- [x] M10 Repair expenses: per request or per property, void with reason; never visible to tenants
+- [x] Photos in a private Storage bucket; access checked by the same rules as tickets (AC-11); no public links, no edits or deletes
+- [x] Dashboard: open and high-priority requests, deposit settlements still to finish
+- [x] Tests: 53 new SQL tests (230 total), real-Storage isolation check, browser walkthrough of Phase 4 (desktop + phone)
+- [ ] Notifications by email/SMS/WhatsApp need a sending service (not set up); in-app indicators only for now
+
+## Phase 3 – Move-out settlement and tenant portal (built 2026-12-12, signed off 2026-12-12)
 - [x] M8 Settlement: after move-out, final meter readings and close meters, deductions (category, amount, reason, evidence; removable until approval), live preview, approval locks everything in one transaction
 - [x] M8 Maths, each item counted once: deposit held + rent already paid for days after move-out - unpaid bills - deductions; never clamped (tenant can owe); deposit pays bills first; deduction beyond the deposit becomes a bill
 - [x] M8 Refund: recorded separately with date, method, reference; printable move-out statement for both sides
@@ -26,7 +36,6 @@
 - [x] Owner sign-off on M1–M4
 - [x] Dev Supabase project connected
 
-## Phase 4 – Maintenance (not started)
 ## Phase 5 – Reports and polish (not started)
 
 ## Known limits

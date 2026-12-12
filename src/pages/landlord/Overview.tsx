@@ -6,6 +6,7 @@ import { useAsync } from '../../lib/useAsync'
 import { formatDate } from '../../lib/format'
 import { getLandlordOverview } from '../../services/overview'
 import { getMonthSummary } from '../../services/billing'
+import { getAttentionSummary } from '../../services/maintenance'
 import { formatPeriod, monthStart } from '../../lib/money'
 import { formatMoney, todayISO } from '../../lib/format'
 import { Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
@@ -27,8 +28,8 @@ export default function Overview() {
   const { profile } = useAuth()
   const period = monthStart(todayISO())
   const { data, error, loading, reload } = useAsync(async () => {
-    const [overview, money] = await Promise.all([getLandlordOverview(), getMonthSummary(period)])
-    return { ...overview, money }
+    const [overview, money, attention] = await Promise.all([getLandlordOverview(), getMonthSummary(period), getAttentionSummary()])
+    return { ...overview, money, attention }
   }, [period])
 
   return (
@@ -52,6 +53,23 @@ export default function Overview() {
             <Stat label="Places filled" value={`${data.bedsFilled}/${data.bedsTotal}`} sub="Across shared units" icon={<Users className="size-4" />} />
             <Stat label="Active tenants" value={data.activeTenants} icon={<Users className="size-4" />} />
           </div>
+
+          {(data.attention.open_tickets > 0 || data.attention.unsettled_move_outs > 0) && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {data.attention.open_tickets > 0 && (
+                <Link to="/app/maintenance" className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm hover:bg-slate-50">
+                  <span className="flex items-center gap-3"><Wrench className="size-5 text-slate-500" /><span><span className="font-semibold">{data.attention.open_tickets} open maintenance {data.attention.open_tickets === 1 ? 'request' : 'requests'}</span>{data.attention.urgent_tickets > 0 && <span className="block text-xs text-red-700">{data.attention.urgent_tickets} high priority or urgent</span>}</span></span>
+                  <span className="text-xs text-brand-700 underline">Open</span>
+                </Link>
+              )}
+              {data.attention.unsettled_move_outs > 0 && (
+                <Link to="/app/payments?tab=deposits" className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 hover:bg-amber-100">
+                  <span className="flex items-center gap-3"><DoorOpen className="size-5 text-amber-700" /><span className="font-semibold text-amber-900">{data.attention.unsettled_move_outs} deposit {data.attention.unsettled_move_outs === 1 ? 'settlement' : 'settlements'} to finish</span></span>
+                  <span className="text-xs text-amber-900 underline">Settle</span>
+                </Link>
+              )}
+            </div>
+          )}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Card className="p-4">
@@ -81,7 +99,7 @@ export default function Overview() {
                 <div><dt className="text-xs text-slate-500">Overdue, all months</dt><dd className={`text-lg font-semibold ${Number(data.money.overdue_total) > 0 ? 'text-red-700' : ''}`}>{formatMoney(data.money.overdue_total)}</dd>{data.money.overdue_tenants > 0 && <dd className="text-xs text-slate-500">{data.money.overdue_tenants} tenant(s)</dd>}</div>
               </dl>
               {Number(data.money.rent_billed) === 0 && <p className="mt-3 text-xs text-amber-700">This month's rent has not been created yet. <Link to="/app/payments" className="underline">Create it</Link>.</p>}
-              <p className="mt-3 flex gap-2 text-xs text-slate-500"><Wrench className="size-3.5" /> Open maintenance tickets arrive in Phase 4.</p>
+
             </Card>
           </div>
         </div>
