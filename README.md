@@ -4,7 +4,7 @@ Lightweight rental property and tenant management for small landlords, with a
 separate tenant portal. React + Vite + TypeScript on the front end, Supabase
 (Auth, PostgreSQL with row-level security) as the back end. No custom server.
 
-Status: **Phase 1 (MVP) built, awaiting owner sign-off.** See `CHANGELOG.md`.
+Status: **Phase 1 signed off; Phase 2 (rent, payments, meters, deposits) built, awaiting sign-off.** See `CHANGELOG.md`.
 
 ## What works today (Phase 1)
 
@@ -48,8 +48,9 @@ Local email confirmation is off; sign-up logs you straight in.
 | `npm run typecheck` | TypeScript compiles |
 | `npm run lint` | oxlint rules |
 | `npm test` | Unit tests: money/date formatting, validation, error messages, role route guards |
-| `npm run test:db` | 58 SQL tests on a throwaway local PostgreSQL: RLS isolation, capacity, overlap, history, invites, audit (needs `PGHOST`/`PGPORT` of a local Postgres) |
+| `npm run test:db` | 121 SQL tests on a throwaway local PostgreSQL: RLS isolation, capacity, overlap, history, invites, audit (needs `PGHOST`/`PGPORT` of a local Postgres) |
 | `node e2e/api-smoke.mjs` | 23 checks through the real Supabase API with the anon key, incl. a concurrent double-booking race (needs `SUPABASE_ANON_KEY`) |
+| `node e2e/ui-phase2.mjs` | Browser walkthrough of bills, partial payment + receipt, meter reading → bill, deposit, dashboard |
 | `node e2e/ui-walkthrough.mjs` | Browser walkthrough on desktop and phone sizes: sign-up → property → units → tenants → shared room → invite → tenant portal → move-out (needs the dev server and Chrome) |
 
 ## Deploy

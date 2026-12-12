@@ -5,6 +5,9 @@ import { useAuth } from '../../auth/AuthProvider'
 import { useAsync } from '../../lib/useAsync'
 import { formatDate } from '../../lib/format'
 import { getLandlordOverview } from '../../services/overview'
+import { getMonthSummary } from '../../services/billing'
+import { formatPeriod, monthStart } from '../../lib/money'
+import { formatMoney, todayISO } from '../../lib/format'
 import { Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
 
 function Stat({ label, value, sub, icon }: { label: string; value: ReactNode; sub?: string; icon: ReactNode }) {
@@ -22,7 +25,11 @@ function Stat({ label, value, sub, icon }: { label: string; value: ReactNode; su
 
 export default function Overview() {
   const { profile } = useAuth()
-  const { data, error, loading, reload } = useAsync(getLandlordOverview, [])
+  const period = monthStart(todayISO())
+  const { data, error, loading, reload } = useAsync(async () => {
+    const [overview, money] = await Promise.all([getLandlordOverview(), getMonthSummary(period)])
+    return { ...overview, money }
+  }, [period])
 
   return (
     <>
@@ -63,12 +70,18 @@ export default function Overview() {
               )}
             </Card>
             <Card className="p-4">
-              <h2 className="font-semibold">Coming next</h2>
-              <ul className="mt-3 space-y-2 text-sm text-slate-600">
-                <li className="flex gap-2"><Wallet className="size-4 shrink-0 text-slate-400" /> Rent collected, due and overdue (Phase 2)</li>
-                <li className="flex gap-2"><Wallet className="size-4 shrink-0 text-slate-400" /> Electricity and water dues (Phase 2)</li>
-                <li className="flex gap-2"><Wrench className="size-4 shrink-0 text-slate-400" /> Open maintenance tickets (Phase 4)</li>
-              </ul>
+              <div className="flex items-center justify-between">
+                <h2 className="flex items-center gap-2 font-semibold"><Wallet className="size-4 text-slate-500" /> Money for {formatPeriod(period)}</h2>
+                <Link to="/app/payments" className="text-xs text-brand-700 underline">Open bills</Link>
+              </div>
+              <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+                <div><dt className="text-xs text-slate-500">Collected this month</dt><dd className="text-lg font-semibold text-emerald-700">{formatMoney(data.money.collected)}</dd></div>
+                <div><dt className="text-xs text-slate-500">Rent still due</dt><dd className="text-lg font-semibold">{formatMoney(data.money.rent_outstanding)}</dd><dd className="text-xs text-slate-500">of {formatMoney(data.money.rent_billed)} billed</dd></div>
+                <div><dt className="text-xs text-slate-500">Utilities due</dt><dd className="text-lg font-semibold">{formatMoney(data.money.utilities_outstanding)}</dd></div>
+                <div><dt className="text-xs text-slate-500">Overdue, all months</dt><dd className={`text-lg font-semibold ${Number(data.money.overdue_total) > 0 ? 'text-red-700' : ''}`}>{formatMoney(data.money.overdue_total)}</dd>{data.money.overdue_tenants > 0 && <dd className="text-xs text-slate-500">{data.money.overdue_tenants} tenant(s)</dd>}</div>
+              </dl>
+              {Number(data.money.rent_billed) === 0 && <p className="mt-3 text-xs text-amber-700">This month's rent has not been created yet. <Link to="/app/payments" className="underline">Create it</Link>.</p>}
+              <p className="mt-3 flex gap-2 text-xs text-slate-500"><Wrench className="size-3.5" /> Open maintenance tickets arrive in Phase 4.</p>
             </Card>
           </div>
         </div>

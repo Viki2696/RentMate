@@ -81,3 +81,97 @@ export type OccupancyWithTenant = Occupancy & { tenant: Pick<Tenant, 'id' | 'ful
 export type OccupancyWithUnit = Occupancy & {
   unit: Pick<Unit, 'id' | 'label' | 'property_id'> & { property: Pick<Property, 'id' | 'name' | 'address'> }
 }
+
+// ---------------------------------------------------------------- Phase 2
+export type ChargeType = 'rent' | 'electricity' | 'water' | 'other'
+export type PaymentMethod = 'cash' | 'bank_transfer' | 'upi' | 'cheque' | 'other'
+export type MeterType = 'electricity' | 'water'
+export type BalanceStatus = 'due' | 'part_paid' | 'paid' | 'overdue' | 'void'
+
+export interface ChargeBalance {
+  charge_id: string
+  owner_id: string
+  occupancy_id: string
+  tenant_id: string
+  charge_type: ChargeType
+  billing_period: string
+  description: string
+  issue_date: string
+  due_date: string
+  amount: string
+  status: 'posted' | 'void'
+  credited: string
+  paid: string
+  outstanding: string
+  payment_status: BalanceStatus
+}
+
+export interface PaymentBalance {
+  id: string
+  receipt_number: number
+  owner_id: string
+  payer_tenant_id: string
+  payment_date: string
+  amount: string
+  method: PaymentMethod
+  reference: string
+  notes: string
+  status: 'recorded' | 'reversed'
+  reversal_reason: string | null
+  reversed_at: string | null
+  created_at: string
+  allocated: string
+  unallocated: string
+}
+
+export interface Meter {
+  id: string
+  occupancy_id: string
+  tenant_id: string
+  meter_type: MeterType
+  meter_number: string
+  unit_of_measure: string
+  rate: string
+  fixed_charge: string
+  multiplier: string
+  initial_reading: string
+  active_from: string
+  active_to: string | null
+}
+
+export interface MeterReading {
+  id: string
+  meter_id: string
+  reading_date: string
+  reading_value: string
+  previous_reading_snapshot: string
+  previous_reading_date: string | null
+  consumption: string
+  is_correction: boolean
+  correction_reason: string
+  note: string
+}
+
+export interface DepositTransaction {
+  id: string
+  occupancy_id: string
+  tenant_id: string
+  type: 'received' | 'additional' | 'deduction' | 'refund' | 'reversal'
+  amount: string
+  transaction_date: string
+  method: PaymentMethod | null
+  reference: string
+  reason: string
+  reverses_id: string | null
+  created_at: string
+}
+
+export interface DepositBalance {
+  occupancy_id: string
+  tenant_id: string
+  deposit_agreed: string
+  received: string
+  deducted: string
+  refunded: string
+  held: string
+}

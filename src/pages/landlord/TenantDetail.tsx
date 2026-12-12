@@ -11,6 +11,7 @@ import { Badge, Button, Card, DetailList, ErrorBanner, Field, Input, Modal, Page
 import { TenantForm } from '../../components/forms/TenantForm'
 import { AssignForm } from '../../components/forms/AssignForm'
 import { MoveOutForm } from '../../components/forms/MoveOutForm'
+import { TenantAccount } from '../../components/TenantAccount'
 
 export default function TenantDetail() {
   const { tenantId = '' } = useParams()
@@ -95,6 +96,8 @@ export default function TenantDetail() {
           </Card>
         </>
       )}
+
+      <TenantAccount tenantId={tenant.id} current={current} />
 
       <h2 className="mb-3 font-semibold">Tenancy history</h2>
       {occupancies.length === 0 ? (
