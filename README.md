@@ -77,3 +77,11 @@ supabase/
 e2e/             API smoke test and browser walkthrough
 docs/SECURITY.md RLS design and reasoning
 ```
+
+## Live app (GitHub Pages)
+
+Every push to `main` builds and publishes the app to https://viki2696.github.io/RentMate/
+(`.github/workflows/deploy.yml`). One-time setup: repository Settings > Pages > Source: **GitHub Actions**.
+In Supabase > Authentication > URL Configuration, the Site URL must be that address and
+`https://viki2696.github.io/RentMate/**` must be listed under Redirect URLs, so sign-up and
+password-reset emails open the live app. Local development still runs at `/` (`npm run dev`).

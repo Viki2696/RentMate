@@ -3,6 +3,8 @@ import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
+  // BASE_PATH lets the app live in a sub-folder (GitHub Pages serves it at /RentMate/).
+  base: process.env.BASE_PATH || '/',
   plugins: [react(), tailwindcss()],
   // Screens are code-split. Libraries go in their own files so an app update does not
   // make phones download them again.

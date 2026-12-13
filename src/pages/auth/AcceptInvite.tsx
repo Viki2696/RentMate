@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { supabase } from '../../lib/supabase'
+import { appUrl } from '../../lib/appUrl'
 import { friendlyError, unwrap } from '../../lib/errors'
 import { useAsync } from '../../lib/useAsync'
 import { Button, ErrorBanner, Field, Input, Spinner } from '../../components/ui'
@@ -57,7 +58,7 @@ export default function AcceptInvite() {
     const { data, error } = await supabase.auth.signUp({
       email: inv.email,
       password,
-      options: { data: { invite_token: token }, emailRedirectTo: `${window.location.origin}/login` },
+      options: { data: { invite_token: token }, emailRedirectTo: appUrl('/login') },
     })
     if (error) return setError(friendlyError(error))
     if (!data.session) setSentTo(inv.email)

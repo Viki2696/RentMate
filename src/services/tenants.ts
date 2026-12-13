@@ -1,4 +1,5 @@
 import { supabase } from '../lib/supabase'
+import { appUrl } from '../lib/appUrl'
 import { unwrap } from '../lib/errors'
 import type { RecordStatus, Tenant, TenantInvitation } from '../lib/types'
 
@@ -39,7 +40,7 @@ export async function createInvitation(tenantId: string, email: string): Promise
     await supabase.rpc('create_tenant_invitation', { p_tenant_id: tenantId, p_email: email }),
   ) as { token: string; expires_at: string }[]
   const { token, expires_at } = rows[0]
-  return { link: `${window.location.origin}/accept-invite?token=${encodeURIComponent(token)}`, expiresAt: expires_at }
+  return { link: `${appUrl('/accept-invite')}?token=${encodeURIComponent(token)}`, expiresAt: expires_at }
 }
 
 export async function revokeInvitation(invitationId: string) {

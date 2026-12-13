@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { supabase } from '../../lib/supabase'
+import { appUrl } from '../../lib/appUrl'
 import { friendlyError } from '../../lib/errors'
 import { Button, ErrorBanner, Field, Input } from '../../components/ui'
 import { AuthCard } from './AuthLayout'
@@ -17,7 +18,7 @@ export default function ForgotPassword() {
 
   const onSubmit = handleSubmit(async ({ email }) => {
     setError(null)
-    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: `${window.location.origin}/reset-password` })
+    const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: appUrl('/reset-password') })
     if (error) return setError(friendlyError(error))
     setSent(true)
   })

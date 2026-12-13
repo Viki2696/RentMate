@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { supabase } from '../../lib/supabase'
+import { appUrl } from '../../lib/appUrl'
 import { friendlyError } from '../../lib/errors'
 import { Button, ErrorBanner, Field, Input } from '../../components/ui'
 import { AuthCard } from './AuthLayout'
@@ -30,7 +31,7 @@ export default function Signup() {
       email: v.email,
       password: v.password,
       // Name and phone only; the role is decided by the database, not by this metadata.
-      options: { data: { full_name: v.full_name, phone: v.phone }, emailRedirectTo: `${window.location.origin}/login` },
+      options: { data: { full_name: v.full_name, phone: v.phone }, emailRedirectTo: appUrl('/login') },
     })
     if (error) return setError(friendlyError(error))
     if (!data.session) setSentTo(v.email)
