@@ -50,7 +50,7 @@ export function RemindersTab() {
         <p className="text-sm text-slate-600">Tenants with unpaid bills, or bills due soon. Tap WhatsApp to send a ready-made message from your phone.</p>
         <label className="flex items-center gap-2 text-sm text-slate-600">Include bills due within
           <Select className="w-auto" value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Days ahead">
-            <option value={0}>overdue only</option><option value={3}>3 days</option><option value={7}>7 days</option>
+            <option value={0}>overdue only</option><option value={3}>3 days</option><option value={7}>7 days</option><option value={31}>31 days</option>
           </Select>
         </label>
       </div>

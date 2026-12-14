@@ -65,3 +65,10 @@ No government ID numbers or scans in Phase 1. Tenant notes warn against it.
 
 ## Automated security review (supabase/tests/05_phase5_reports.sql)
 Checked on every test run: RLS enabled on every public table; anon has no table privileges; nobody has DELETE/TRUNCATE; every SECURITY DEFINER function pins `search_path`; anon can execute only `get_invitation_preview`. Cross-landlord and cross-tenant isolation is tested for every module (262 SQL tests in total).
+
+## Approvals (2026-12-14)
+- `is_landlord()` is true only for landlords whose `profiles.access_status` is `approved`; `my_tenant_id()` returns a tenant only when `tenants.login_status` is `approved`. Every policy and RPC goes through these two helpers, so a pending, rejected or blocked account can sign in but read or change nothing.
+- Only the app owner (`profiles.is_app_owner`, one row at most) can list landlord accounts (including their sign-in email) or change their access, and never their own.
+- Neither status column is writable by users (no column grants); changes go through `owner_set_landlord_access` and `set_tenant_login_access`, and both are in the audit log.
+- Payment screenshots live in the private `payment-proofs` bucket at `<tenant id>/<random>`; only that tenant can upload there, and only that tenant and their landlord can read. `submit_payment_proof` checks the file's owner, type (JPG/PNG/WebP) and size (5 MB). No update or delete policies.
+- `generate_rent_charges_internal` and `generate_monthly_rent_for_all` cannot be called by users; only the scheduler (pg_cron, running as the database owner) runs the monthly job.

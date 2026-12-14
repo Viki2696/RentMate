@@ -38,6 +38,18 @@ end $$;
 
 grant execute on all functions in schema test to authenticated, anon;
 
+-- Accounts created by the Phase 1-5 tests are approved straight away, so those tests keep
+-- testing what they were written for. 06_approvals_proofs_autorent.sql removes this
+-- shortcut and tests the approval rules themselves.
+create function test.auto_approve() returns trigger language plpgsql as $$
+begin
+  update public.profiles set access_status = 'approved' where id = new.id;
+  update public.tenants set login_status = 'approved' where auth_user_id = new.id;
+  return new;
+end $$;
+create trigger zz_test_auto_approve after insert on auth.users
+  for each row execute function test.auto_approve();
+
 \set LA  '''11111111-1111-1111-1111-111111111111'''
 \set LB  '''22222222-2222-2222-2222-222222222222'''
 \set TA  '''33333333-3333-3333-3333-333333333333'''

@@ -28,8 +28,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     // Role comes from the database (set by the signup trigger), never from client metadata.
     const { data, error } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
+    let p = data as Profile | null
+    if (p?.role === 'tenant') {
+      // A tenant's landlord approves their login; until then the database shows them nothing.
+      const t = await supabase.from('tenants').select('login_status').eq('auth_user_id', s.user.id).maybeSingle()
+      p = { ...p, tenant_login_status: t.error ? undefined : ((t.data?.login_status as Profile['tenant_login_status']) ?? null) }
+    }
     setProfileError(error ? error.message : data ? null : 'Your account profile was not found.')
-    setProfile(data as Profile | null)
+    setProfile(p)
   }, [])
 
   useEffect(() => {

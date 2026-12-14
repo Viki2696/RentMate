@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Building2, CalendarClock, DoorOpen, Plus, Users, Wallet, Wrench } from 'lucide-react'
+import { Building2, CalendarClock, DoorOpen, ImageUp, Plus, ShieldCheck, UserCheck, Users, Wallet, Wrench } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { useAsync } from '../../lib/useAsync'
@@ -7,7 +7,9 @@ import { formatDate } from '../../lib/format'
 import { getLandlordOverview } from '../../services/overview'
 import { getMonthSummary } from '../../services/billing'
 import { getAttentionSummary } from '../../services/maintenance'
-import { formatPeriod, monthStart } from '../../lib/money'
+import { addMonths, formatPeriod, monthStart } from '../../lib/money'
+import { countPendingTenantLogins, listLandlordAccounts } from '../../services/access'
+import { countPendingProofs } from '../../services/proofs'
 import { formatMoney, todayISO } from '../../lib/format'
 import { Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
 
@@ -24,19 +26,47 @@ function Stat({ label, value, sub, icon }: { label: string; value: ReactNode; su
   )
 }
 
+function ActionCard({ to, icon, text, action }: { to: string; icon: ReactNode; text: string; action: string }) {
+  return (
+    <Link to={to} className="flex items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 p-4 hover:bg-amber-100">
+      <span className="flex items-center gap-3">{icon}<span className="font-semibold text-amber-900">{text}</span></span>
+      <span className="text-xs text-amber-900 underline">{action}</span>
+    </Link>
+  )
+}
+
 export default function Overview() {
   const { profile } = useAuth()
   const period = monthStart(todayISO())
   const { data, error, loading, reload } = useAsync(async () => {
-    const [overview, money, attention] = await Promise.all([getLandlordOverview(), getMonthSummary(period), getAttentionSummary()])
-    return { ...overview, money, attention }
-  }, [period])
+    const [overview, money, attention, proofs, logins, landlords] = await Promise.all([
+      getLandlordOverview(), getMonthSummary(period), getAttentionSummary(), countPendingProofs(), countPendingTenantLogins(),
+      profile?.is_app_owner ? listLandlordAccounts() : Promise.resolve([]),
+    ])
+    return { ...overview, money, attention, approvals: { proofs, logins, landlords: landlords.filter((l) => l.access_status === 'pending').length } }
+  }, [period, profile?.is_app_owner])
 
   return (
     <>
       <PageHeader title={`Hello${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`} description="Your rentals at a glance." />
       {loading && <Spinner />}
       {error && <ErrorBanner message={error} onRetry={reload} />}
+      {data && (data.approvals.proofs > 0 || data.approvals.logins > 0 || data.approvals.landlords > 0) && (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {data.approvals.proofs > 0 && (
+            <ActionCard to="/app/payments?tab=proofs" icon={<ImageUp className="size-5 text-amber-700" />} action="Check"
+              text={`${data.approvals.proofs} payment ${data.approvals.proofs === 1 ? 'proof' : 'proofs'} to check`} />
+          )}
+          {data.approvals.logins > 0 && (
+            <ActionCard to="/app/tenants?login=pending" icon={<UserCheck className="size-5 text-amber-700" />} action="Review"
+              text={`${data.approvals.logins} tenant ${data.approvals.logins === 1 ? 'login' : 'logins'} waiting for approval`} />
+          )}
+          {data.approvals.landlords > 0 && (
+            <ActionCard to="/app/landlords" icon={<ShieldCheck className="size-5 text-amber-700" />} action="Review"
+              text={`${data.approvals.landlords} new landlord ${data.approvals.landlords === 1 ? 'account' : 'accounts'} to approve`} />
+          )}
+        </div>
+      )}
       {data && data.properties === 0 && (
         <EmptyState
           icon={<Building2 className="size-10" />}
@@ -98,7 +128,7 @@ export default function Overview() {
                 <div><dt className="text-xs text-slate-500">Utilities due</dt><dd className="text-lg font-semibold">{formatMoney(data.money.utilities_outstanding)}</dd></div>
                 <div><dt className="text-xs text-slate-500">Overdue, all months</dt><dd className={`text-lg font-semibold ${Number(data.money.overdue_total) > 0 ? 'text-red-700' : ''}`}>{formatMoney(data.money.overdue_total)}</dd>{data.money.overdue_tenants > 0 && <dd className="text-xs text-slate-500">{data.money.overdue_tenants} tenant(s)</dd>}</div>
               </dl>
-              {Number(data.money.rent_billed) === 0 && <p className="mt-3 text-xs text-amber-700">This month's rent has not been created yet. <Link to="/app/payments" className="underline">Create it</Link>.</p>}
+              {Number(data.money.rent_billed) === 0 && <p className="mt-3 text-xs text-slate-500">Rent for {formatPeriod(period)} is billed automatically on 1 {formatPeriod(addMonths(period, 1))}, due on the 5th.</p>}
 
             </Card>
           </div>

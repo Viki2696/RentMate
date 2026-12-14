@@ -10,6 +10,32 @@ export interface Profile {
   full_name: string
   phone: string | null
   created_at: string
+  /** Landlords: set by the app owner. Tenants: always approved here; see tenant_login_status. */
+  access_status: AccessStatus
+  is_app_owner: boolean
+  /** Filled in by AuthProvider for tenants: their landlord's approval of this login. */
+  tenant_login_status?: AccessStatus | null
+}
+
+export type AccessStatus = 'pending' | 'approved' | 'rejected'
+
+export type ProofStatus = 'pending' | 'verified' | 'rejected'
+export interface PaymentProof {
+  id: string
+  owner_id: string
+  tenant_id: string
+  charge_id: string | null
+  amount: string
+  paid_on: string
+  method: PaymentMethod
+  reference: string
+  note: string
+  storage_path: string
+  status: ProofStatus
+  review_note: string
+  payment_id: string | null
+  reviewed_at: string | null
+  created_at: string
 }
 
 export interface Property {
@@ -49,6 +75,7 @@ export interface Tenant {
   notes: string
   status: RecordStatus
   created_at: string
+  login_status: AccessStatus | null
 }
 
 export interface Occupancy {

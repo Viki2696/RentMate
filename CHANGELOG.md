@@ -1,5 +1,12 @@
 # Changelog / implementation checklist
 
+## Owner requests after launch (built 2026-12-14)
+- [x] App owner (oldest landlord account) approves, rejects or blocks every new landlord; pending accounts see a waiting screen and the database gives them no access
+- [x] Tenant logins from the invite link wait for their landlord's approval; landlord can approve, reject or later block
+- [x] Payment proofs: tenant uploads a payment screenshot (private `payment-proofs` bucket) for a bill; landlord verifies (records the payment, receipt, allocation) or rejects with a reason the tenant sees
+- [x] Rent billed in arrears: a month's rent is created automatically on the 1st of the next month (pg_cron, 06:00 India time) and is due on the tenancy's due day (default 5th) of that month; extra charges (e.g. extra guests) follow the same due date
+- [x] Database update for the hosted project: `supabase/bundles/rentmate-update-approvals-and-auto-rent.sql`
+
 ## Launch (2026-12-14)
 - [x] Hosted database updated with Phases 2-5 (one-file update), checked with the public key only
 - [x] App published on GitHub Pages at https://viki2696.github.io/RentMate/ (auto-publishes on every push to main)

@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Archive, ArchiveRestore, Check, ChevronLeft, Copy, Home, LogOut, Mail, Pencil } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ChevronLeft, Copy, Home, LogOut, Mail, Pencil, UserCheck, UserX } from 'lucide-react'
 import { useAsync } from '../../lib/useAsync'
 import { friendlyError } from '../../lib/errors'
 import { formatDate, formatDateTime, formatMoney, ordinal } from '../../lib/format'
 import type { OccupancyWithUnit } from '../../lib/types'
+import { setTenantLoginAccess } from '../../services/access'
 import { createInvitation, getTenant, listInvitations, revokeInvitation, updateTenant } from '../../services/tenants'
 import { listTenantOccupancies } from '../../services/occupancies'
 import { listSettlements } from '../../services/settlement'
@@ -56,12 +57,18 @@ export default function TenantDetail() {
         description={
           <span className="flex flex-wrap items-center gap-2">
             <StatusBadge status={tenant.status} />
-            {tenant.auth_user_id ? <Badge tone="blue">Portal active</Badge> : pending ? <Badge tone="amber">Invite pending</Badge> : <Badge>No portal login</Badge>}
+            {tenant.auth_user_id
+              ? tenant.login_status === 'approved' ? <Badge tone="blue">Portal active</Badge>
+                : tenant.login_status === 'rejected' ? <Badge tone="red">Login blocked</Badge> : <Badge tone="amber">Login waiting for approval</Badge>
+              : pending ? <Badge tone="amber">Invite pending</Badge> : <Badge>No portal login</Badge>}
           </span>
         }
         actions={
           <>
             <Button variant="secondary" onClick={() => setModal('edit')}><Pencil className="size-4" /> Edit</Button>
+            {tenant.auth_user_id && tenant.login_status !== 'approved' && <Button onClick={() => run(() => setTenantLoginAccess(tenant.id, 'approved'))}><UserCheck className="size-4" /> Approve login</Button>}
+            {tenant.auth_user_id && tenant.login_status === 'pending' && <Button variant="secondary" onClick={() => run(() => setTenantLoginAccess(tenant.id, 'rejected'))}><UserX className="size-4" /> Reject login</Button>}
+            {tenant.auth_user_id && tenant.login_status === 'approved' && <Button variant="secondary" onClick={() => run(() => setTenantLoginAccess(tenant.id, 'rejected'))}><UserX className="size-4" /> Block login</Button>}
             {!tenant.auth_user_id && tenant.status === 'active' && <Button variant="secondary" onClick={() => setModal('invite')}><Mail className="size-4" /> {pending ? 'Re-invite' : 'Invite to portal'}</Button>}
             <Button variant="secondary" onClick={() => run(() => updateTenant(tenant.id, { status: tenant.status === 'active' ? 'archived' : 'active' }))}>
               {tenant.status === 'active' ? <><Archive className="size-4" /> Archive</> : <><ArchiveRestore className="size-4" /> Restore</>}

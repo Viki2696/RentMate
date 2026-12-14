@@ -1,22 +1,28 @@
-import { Download, Gauge, Receipt } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router'
+import { Download, Gauge, ImageUp, Receipt } from 'lucide-react'
+import { SendProofForm } from '../../components/PaymentProofs'
+import { getMyTenantProfile } from '../../services/tenantPortal'
 import { csvMoney, downloadCsv, toCsv } from '../../lib/csv'
 import { useAsync } from '../../lib/useAsync'
 import { formatDate, formatMoney } from '../../lib/format'
 import { CHARGE_LABEL, formatPeriod, sumMoney } from '../../lib/money'
 import { listCharges } from '../../services/billing'
 import { listMyMeterReadings } from '../../services/tenantPortal'
-import { Button, Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
+import { Button, Card, EmptyState, ErrorBanner, Modal, PageHeader, Spinner } from '../../components/ui'
 import { BalanceBadge } from '../../components/forms/BillingForms'
 
 /** Tenant: own bills and meter readings. RLS returns only this tenant's rows. */
 export default function MyBills() {
   const { data, error, loading, reload } = useAsync(async () => {
-    const [charges, meters] = await Promise.all([listCharges(), listMyMeterReadings()])
-    return { charges, meters }
+    const [charges, meters, me] = await Promise.all([listCharges(), listMyMeterReadings(), getMyTenantProfile()])
+    return { charges, meters, me }
   }, [])
+  const [proofFor, setProofFor] = useState<string | null>(null)
+  const [sent, setSent] = useState(false)
   if (loading) return <Spinner />
   if (error) return <ErrorBanner message={error} onRetry={reload} />
-  const { charges, meters } = data!
+  const { charges, meters, me } = data!
   const unpaid = charges.filter((c) => Number(c.outstanding) > 0)
   const owed = sumMoney(unpaid.map((c) => c.outstanding))
   const overdue = unpaid.some((c) => c.payment_status === 'overdue')
@@ -33,7 +39,9 @@ export default function MyBills() {
       <Card className="mb-4 p-4">
         <p className="text-xs uppercase text-slate-500">You owe now</p>
         <p className={`text-2xl font-semibold ${Number(owed) > 0 ? (overdue ? 'text-red-700' : 'text-slate-900') : 'text-green-700'}`}>{formatMoney(owed)}</p>
-        <p className="text-sm text-slate-600">{Number(owed) > 0 ? `${unpaid.length} unpaid ${unpaid.length === 1 ? 'bill' : 'bills'}${overdue ? ', some overdue' : ''}. Pay your landlord directly; they will record it here.` : 'All paid up. Thank you!'}</p>
+        <p className="text-sm text-slate-600">{Number(owed) > 0 ? `${unpaid.length} unpaid ${unpaid.length === 1 ? 'bill' : 'bills'}${overdue ? ', some overdue' : ''}. Pay your landlord, then send them a screenshot of the payment.` : 'All paid up. Thank you!'}</p>
+        {me && unpaid.length > 0 && <Button className="mt-3" onClick={() => { setSent(false); setProofFor('') }}><ImageUp className="size-4" /> I've paid, send proof</Button>}
+        {sent && <p className="mt-2 text-sm text-emerald-700" role="status">Proof sent. Your landlord will check it. <Link to="/portal/payments" className="underline">See status</Link></p>}
       </Card>
 
       {charges.length === 0 ? (
@@ -51,7 +59,7 @@ export default function MyBills() {
                   <td className="hidden whitespace-nowrap px-3 py-2 sm:table-cell">{formatDate(c.due_date)}</td>
                   <td className="px-3 py-2 text-right">{formatMoney(c.amount)}</td>
                   <td className="px-3 py-2 text-right font-medium">{formatMoney(c.outstanding)}</td>
-                  <td className="px-3 py-2"><BalanceBadge status={c.payment_status} /></td>
+                  <td className="px-3 py-2"><BalanceBadge status={c.payment_status} />{me && Number(c.outstanding) > 0 && <button type="button" className="mt-1 block text-xs text-brand-700 underline" onClick={() => { setSent(false); setProofFor(c.charge_id) }}>Send proof</button>}</td>
                 </tr>
               ))}
             </tbody>
@@ -81,6 +89,9 @@ export default function MyBills() {
           </div>
         </>
       )}
+      <Modal open={proofFor !== null} onClose={() => setProofFor(null)} title="Send payment proof">
+        {me && proofFor !== null && <SendProofForm tenantId={me.id} unpaid={unpaid} chargeId={proofFor || undefined} onCancel={() => setProofFor(null)} onDone={() => { setProofFor(null); setSent(true) }} />}
+      </Modal>
     </>
   )
 }

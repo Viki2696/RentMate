@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { unwrap } from '../../lib/errors'
 import type { DepositBalance } from '../../lib/types'
 import { Badge, Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
+import { MyProofsList } from '../../components/PaymentProofs'
 
 /** Tenant: payment receipts, deposit ledger and move-out statements. */
 export default function MyPayments() {
@@ -37,7 +38,10 @@ export default function MyPayments() {
 
   return (
     <>
-      <PageHeader title="Payments" description="Receipts for money your landlord has recorded, and your security deposit." />
+      <PageHeader title="Payments" description="Payment proofs you sent, receipts for money your landlord has recorded, and your security deposit." />
+      <h2 className="mb-3 font-semibold">Payment proofs you sent</h2>
+      <p className="mb-3 text-sm text-slate-600">To send a new one, open <Link to="/portal/bills" className="text-brand-700 underline">My bills</Link> and tap "I've paid, send proof".</p>
+      <MyProofsList refresh={0} />
       <h2 className="mb-3 font-semibold">Receipts</h2>
       {payments.length === 0 ? (
         <EmptyState icon={<Wallet className="size-10" />} title="No payments recorded yet" description="When your landlord records a payment, its receipt appears here." />

@@ -7,6 +7,42 @@ import { listTenantOccupancies } from '../../services/occupancies'
 import type { RecordStatus } from '../../lib/types'
 import { Badge, Button, Card, EmptyState, ErrorBanner, Input, Modal, PageHeader, Select, Spinner } from '../../components/ui'
 import { TenantForm } from '../../components/forms/TenantForm'
+import { setTenantLoginAccess } from '../../services/access'
+import { supabase } from '../../lib/supabase'
+import { friendlyError, unwrap } from '../../lib/errors'
+import { formatDateTime } from '../../lib/format'
+
+/** Tenants who signed up with an invite link and wait for the landlord's yes. */
+function PendingLogins({ onChanged }: { onChanged: () => void }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [err, setErr] = useState<string | null>(null)
+  const { data, reload } = useAsync(async () =>
+    unwrap(await supabase.from('tenants').select('id, full_name, phone, email, updated_at').eq('login_status', 'pending').order('updated_at')) as
+      { id: string; full_name: string; phone: string; email: string | null; updated_at: string }[], [])
+  if (!data || data.length === 0) return null
+  const act = async (id: string, status: 'approved' | 'rejected') => {
+    setBusy(id + status); setErr(null)
+    try { await setTenantLoginAccess(id, status); await reload(); onChanged() } catch (e) { setErr(friendlyError(e)) } finally { setBusy(null) }
+  }
+  return (
+    <Card className="mb-4 border-amber-300 bg-amber-50 p-4">
+      <h2 className="font-semibold text-amber-900">Waiting for your approval</h2>
+      <p className="mb-2 text-sm text-amber-900">These tenants created their login with your invite link. Approve to let them see their own bills and requests.</p>
+      {err && <ErrorBanner message={err} />}
+      <ul className="divide-y divide-amber-200">
+        {data.map((t) => (
+          <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span><span className="font-medium">{t.full_name}</span> <span className="text-slate-600">· {t.email ?? t.phone} · signed up {formatDateTime(t.updated_at)}</span></span>
+            <span className="flex gap-2">
+              <Button loading={busy === t.id + 'approved'} onClick={() => act(t.id, 'approved')}>Approve</Button>
+              <Button variant="secondary" loading={busy === t.id + 'rejected'} onClick={() => act(t.id, 'rejected')}>Reject</Button>
+            </span>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  )
+}
 
 export default function Tenants() {
   const [params, setParams] = useSearchParams()
@@ -39,6 +75,7 @@ export default function Tenants() {
           <option value="all">All</option>
         </Select>
       </div>
+      <PendingLogins onChanged={reload} />
       {loading && !data && <Spinner />}
       {error && <ErrorBanner message={error} onRetry={reload} />}
       {data && data.length === 0 && (
@@ -62,8 +99,10 @@ export default function Tenants() {
                   </div>
                   <div className="hidden gap-1 sm:flex">
                     {t.status === 'archived' ? <Badge>Archived</Badge> : t.current ? <Badge tone="green">Living</Badge> : <Badge tone="amber">No unit</Badge>}
-                    {t.auth_user_id && <Badge tone="blue">Portal</Badge>}
+                    {t.auth_user_id && t.login_status === 'approved' && <Badge tone="blue">Portal</Badge>}
+                    {t.login_status === 'rejected' && <Badge tone="red">Login blocked</Badge>}
                   </div>
+                  {t.login_status === 'pending' && <Badge tone="amber">Login waiting</Badge>}
                   <ChevronRight className="size-4 text-slate-400" />
                 </Link>
               </li>

@@ -25,8 +25,8 @@ select test.ok(public.generate_rent_charges('2026-07-01') = 2, 'FR-011 July rent
 select test.ok(public.generate_rent_charges('2026-07-15') = 0, 'Rent generation is idempotent (no duplicates)');
 select test.ok((select amount = 4200 from public.charges c, ids where c.tenant_id = ids.asha and c.billing_period = '2026-07-01'),
   'Full month charged at agreed rent');
-select test.ok((select due_date = '2026-07-05' from public.charges c, ids where c.tenant_id = ids.bala and c.billing_period = '2026-07-01'),
-  'Due date uses the tenancy due day');
+select test.ok((select due_date = '2026-08-05' from public.charges c, ids where c.tenant_id = ids.bala and c.billing_period = '2026-07-01'),
+  'Due date is the tenancy due day of the following month (rent in arrears)');
 
 select test.ok(public.generate_rent_charges('2026-06-01') = 3, 'June rent: both of Asha''s stays + Bala');
 select test.ok((select amount = 3866.67 from public.charges c join public.occupancies o on o.id = c.occupancy_id, ids
@@ -34,7 +34,7 @@ select test.ok((select amount = 3866.67 from public.charges c join public.occupa
   'Prorated: moved out 30 Jun = 29 of 30 days x 4000 = 3866.67');
 select test.ok((select amount = 140.00 from public.charges c, ids where c.occupancy_id = ids.asha_occ and c.billing_period = '2026-06-01'),
   'Prorated: moved in 30 Jun = 1 of 30 days x 4200 = 140.00');
-select test.fails($$select public.generate_rent_charges('2027-06-01')$$, 'Cannot generate rent far in the future', 'one month ahead');
+select test.fails($$select public.generate_rent_charges('2027-06-01')$$, 'Cannot generate rent far in the future', 'future months');
 
 -- Mid-month move-in: Chitra joins Room 1 on 21 Jul at 3000.
 insert into public.occupancies (unit_id, tenant_id, move_in_date, agreed_rent, rent_due_day)

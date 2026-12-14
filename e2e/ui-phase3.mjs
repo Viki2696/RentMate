@@ -76,7 +76,7 @@ await T.getByRole('heading', { name: /Green Villa · Room 1/ }).waitFor()
 
 step('rent, payment in full, deposit and a meter')
 await L.goto(`${base}/app/payments`)
-await L.getByRole('button', { name: /^Create .* rent$/ }).click()
+await L.getByRole('button', { name: /^Create .* rent( now)?$/ }).click()
 await L.getByText('Created 1 rent bill(s)').waitFor()
 await L.getByRole('link', { name: 'Asha Menon' }).first().click()
 await L.getByRole('button', { name: 'Record payment' }).click()

@@ -15,12 +15,14 @@ import { supabase } from '../../../lib/supabase'
 import { unwrap } from '../../../lib/errors'
 import { listUnsettledMoveOuts } from '../../../services/settlement'
 import { RemindersTab } from './Reminders'
+import { ProofsTab } from '../../../components/PaymentProofs'
 import { csvMoney, downloadCsv, toCsv } from '../../../lib/csv'
 
-type Tab = 'bills' | 'payments' | 'reminders' | 'meters' | 'deposits'
+type Tab = 'bills' | 'payments' | 'proofs' | 'reminders' | 'meters' | 'deposits'
 const tabs: { id: Tab; label: string }[] = [
   { id: 'bills', label: 'Bills' },
   { id: 'payments', label: 'Payments' },
+  { id: 'proofs', label: 'Payment proofs' },
   { id: 'reminders', label: 'Reminders' },
   { id: 'meters', label: 'Meters' },
   { id: 'deposits', label: 'Deposits' },
@@ -64,6 +66,7 @@ export default function Billing() {
 
       {tab === 'bills' && <BillsTab period={period} setPeriod={(m) => set({ month: m })} refresh={refresh} />}
       {tab === 'payments' && <PaymentsTab period={period} setPeriod={(m) => set({ month: m })} refresh={refresh} />}
+      {tab === 'proofs' && <ProofsTab />}
       {tab === 'reminders' && <RemindersTab />}
       {tab === 'meters' && <MetersTab refresh={refresh} onAdd={() => setModal('meter')} />}
       {tab === 'deposits' && <DepositsTab />}
@@ -133,6 +136,9 @@ function BillsTab({ period, setPeriod, refresh }: { period: string; setPeriod: (
     <>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <MonthPicker period={period} setPeriod={setPeriod} />
+        {period >= monthStart(todayISO()) && (
+          <p className="text-xs text-slate-500">Rent for {formatPeriod(period)} is created automatically on 1 {formatPeriod(addMonths(period, 1))}, due on the 5th.</p>
+        )}
         <div className="flex items-center gap-2">
           <Select aria-label="Filter bills" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} className="w-36">
             <option value="all">All bills</option>
@@ -140,7 +146,13 @@ function BillsTab({ period, setPeriod, refresh }: { period: string; setPeriod: (
             <option value="overdue">Overdue</option>
             <option value="paid">Paid</option>
           </Select>
-          <Button onClick={generate} loading={generating} className="whitespace-nowrap"><Plus className="size-4" /> Create {formatPeriod(period)} rent</Button>
+          {period < monthStart(todayISO())
+            ? <Button onClick={generate} loading={generating} className="whitespace-nowrap"><Plus className="size-4" /> Create {formatPeriod(period)} rent</Button>
+            : period === monthStart(todayISO()) && (
+              <Button variant="secondary" onClick={generate} loading={generating} className="whitespace-nowrap" title="Only if you need this month's bills before the 1st, e.g. a tenant is leaving">
+                <Plus className="size-4" /> Create {formatPeriod(period)} rent now
+              </Button>
+            )}
           <Button variant="secondary" aria-label="Download bills as CSV" disabled={rows.length === 0} onClick={() => downloadCsv(`rentmate-bills_${period.slice(0, 7)}`, toCsv(rows, [
             { header: 'Tenant', value: (r) => r.tenant.full_name }, { header: 'Bill', value: (r) => r.description || `${CHARGE_LABEL[r.charge_type]} ${formatPeriod(r.billing_period)}` },
             { header: 'Type', value: (r) => CHARGE_LABEL[r.charge_type] }, { header: 'Month', value: (r) => r.billing_period.slice(0, 7) },

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { InstallApp } from '../../components/InstallApp'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -33,6 +34,15 @@ export default function Settings() {
     <>
       <PageHeader title="Settings" description="Your landlord profile and defaults." />
       <div className="mb-4"><InstallApp /></div>
+      {profile?.is_app_owner && (
+        <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <h2 className="font-semibold">You are the RentMate owner</h2>
+            <p className="text-sm text-slate-600">Approve or block other landlords who sign up.</p>
+          </div>
+          <Link to="/app/landlords" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800">Landlord accounts</Link>
+        </Card>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
           <h2 className="mb-4 font-semibold">Profile</h2>

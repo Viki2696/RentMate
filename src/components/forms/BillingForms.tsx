@@ -225,9 +225,9 @@ export function AddChargeForm({ occupancyId, onDone, onCancel }: { occupancyId?:
         </Field>
         <Field label="For month" htmlFor="ch-period" error={e.period?.message}><Input id="ch-period" type="month" {...register('period')} /></Field>
         <Field label="Amount (₹)" htmlFor="ch-amount" error={e.amount?.message}><Input id="ch-amount" inputMode="decimal" aria-invalid={!!e.amount} {...register('amount')} /></Field>
-        <Field label="Due date (optional)" htmlFor="ch-due" hint="Defaults to the tenant's rent due day"><Input id="ch-due" type="date" {...register('due_date')} /></Field>
+        <Field label="Due date (optional)" htmlFor="ch-due" hint="Defaults to the rent due day of the next month (e.g. the 5th)"><Input id="ch-due" type="date" {...register('due_date')} /></Field>
       </div>
-      <Field label="Description" htmlFor="ch-desc"><Input id="ch-desc" placeholder="e.g. Broken window repair" {...register('description')} /></Field>
+      <Field label="Description" htmlFor="ch-desc"><Input id="ch-desc" placeholder="e.g. Extra guests (2 nights)" {...register('description')} /></Field>
       <FormActions onCancel={onCancel} submitLabel="Add charge" loading={formState.isSubmitting} />
     </form>
   )

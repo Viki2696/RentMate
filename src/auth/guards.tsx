@@ -3,6 +3,7 @@ import { useAuth } from './AuthProvider'
 import { Spinner, ErrorBanner, Button } from '../components/ui'
 import type { UserRole } from '../lib/types'
 import { homeFor } from '../lib/roles'
+import { AccessWaiting } from './AccessWaiting'
 
 /**
  * Route guard. This only decides which screens to show; the real protection is
@@ -25,6 +26,10 @@ export function RequireRole({ role }: { role: UserRole }) {
     )
   }
   if (profile.role !== role) return <Navigate to={homeFor(profile.role)} replace />
+  // The database decides access; this screen only explains it. (Missing values mean a database
+  // without the approval update yet, which behaves as approved.)
+  const status = profile.role === 'landlord' ? (profile.access_status ?? 'approved') : (profile.tenant_login_status === undefined ? 'approved' : (profile.tenant_login_status ?? 'pending'))
+  if (status !== 'approved') return <AccessWaiting role={profile.role} status={status} />
   return <Outlet />
 }
 

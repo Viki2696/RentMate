@@ -63,9 +63,9 @@ for (const [name, phone, rent] of tenants) {
 
 step('create this month\'s rent (twice: no duplicates)')
 await L.goto(`${base}/app/payments`)
-await L.getByRole('button', { name: /^Create .* rent$/ }).click()
+await L.getByRole('button', { name: /^Create .* rent( now)?$/ }).click()
 await L.getByText('Created 2 rent bill(s)').waitFor()
-await L.getByRole('button', { name: /^Create .* rent$/ }).click()
+await L.getByRole('button', { name: /^Create .* rent( now)?$/ }).click()
 await L.getByText('already created for everyone').waitFor()
 await L.getByRole('cell', { name: 'Asha Menon' }).waitFor()
 await L.screenshot({ path: `${shots}/p2-01-bills.png`, fullPage: true })

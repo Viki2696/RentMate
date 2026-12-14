@@ -48,7 +48,7 @@ export default function AcceptInvite() {
 
   if (sentTo)
     return (
-      <AuthCard title="Check your email" subtitle={`We sent a confirmation link to ${sentTo}. Open it, then sign in to see your rental.`}>
+      <AuthCard title="Check your email" subtitle={`We sent a confirmation link to ${sentTo}. Open it, then sign in. Your landlord approves your login before you can see your rental.`}>
         <Link to="/login" className="text-sm font-medium text-brand-700 underline">Go to sign in</Link>
       </AuthCard>
     )

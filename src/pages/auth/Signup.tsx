@@ -39,7 +39,7 @@ export default function Signup() {
 
   if (sentTo)
     return (
-      <AuthCard title="Check your email" subtitle={`We sent a confirmation link to ${sentTo}. Open it to activate your account, then sign in.`}>
+      <AuthCard title="Check your email" subtitle={`We sent a confirmation link to ${sentTo}. Open it to activate your account. The RentMate owner then approves new landlord accounts before you can start.`}>
         <Link to="/login" className="text-sm font-medium text-brand-700 underline">Back to sign in</Link>
       </AuthCard>
     )
@@ -47,7 +47,7 @@ export default function Signup() {
   return (
     <AuthCard
       title="Create a landlord account"
-      subtitle="Tenants: please use the invitation link from your landlord instead."
+      subtitle="New landlord accounts are approved by the RentMate owner. Tenants: please use the invitation link from your landlord instead."
       footer={<>Already have an account? <Link to="/login" className="font-medium text-brand-700 underline">Sign in</Link></>}
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
