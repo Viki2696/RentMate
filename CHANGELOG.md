@@ -1,6 +1,10 @@
 # Changelog / implementation checklist
 
-## Phase 5 – Reports and polish (built 2026-12-12, awaiting owner sign-off)
+## Launch (2026-12-14)
+- [x] Hosted database updated with Phases 2-5 (one-file update), checked with the public key only
+- [x] App published on GitHub Pages at https://viki2696.github.io/RentMate/ (auto-publishes on every push to main)
+
+## Phase 5 – Reports and polish (built 2026-12-12, signed off 2026-12-12)
 - [x] M11 Reports: any period (this/last month, financial year Apr–Mar, calendar year, custom): collections by month/tenant/method, unpaid and overdue with days overdue, bills by type, utilities, repair expenses, occupancy, deposits, settlements, maintenance; cash summary
 - [x] M11 Export: CSV per report table, bills, payments and the tenant's own bills (Excel-friendly, formula-safe); print / save as PDF for reports, receipts and statements
 - [x] M11 Reminders: who owes or is due soon, ready-made WhatsApp message or copy, last-reminded log (sent from the landlord's own phone)
