@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { InstallApp } from '../../components/InstallApp'
+import { MyDocuments } from '../../components/TenantDocuments'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -62,6 +63,7 @@ function ProfileForm({ me }: { me: Tenant }) {
           </form>
         </Card>
       </div>
+      <div className="mt-4"><MyDocuments tenantId={me.id} /></div>
     </>
   )
 }

@@ -1,5 +1,12 @@
 # Changelog / implementation checklist
 
+## ID documents and tenant privacy (built 2026-12-17)
+- [x] Tenants add Aadhaar and Student/Employee ID details with front/back photos from their Profile (private `tenant-documents` bucket); a new upload replaces the old one, which is kept for the record
+- [x] Aadhaar: only the last 4 digits are stored (database check); tenants are asked to upload a masked Aadhaar
+- [x] Landlord sees the documents on the tenant's page, marks them verified or asks for a new upload with a reason; Overview and Tenants list show what is waiting
+- [x] Tenants see only their own room, tenancy, bills and people (re-tested), and can no longer read the landlord's private notes (column privileges + `landlord_notes()`)
+- [x] Database update for the hosted project: `supabase/bundles/rentmate-update-id-documents-privacy.sql`
+
 ## Owner requests after launch (built 2026-12-14)
 - [x] App owner (oldest landlord account) approves, rejects or blocks every new landlord; pending accounts see a waiting screen and the database gives them no access
 - [x] Tenant logins from the invite link wait for their landlord's approval; landlord can approve, reject or later block

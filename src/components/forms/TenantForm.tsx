@@ -60,7 +60,7 @@ export function TenantForm({ initial, onSubmit, onCancel }: { initial?: Tenant; 
           <Input id="t-ecp" type="tel" aria-invalid={!!e.emergency_contact_phone} {...register('emergency_contact_phone')} />
         </Field>
       </div>
-      <Field label="Notes" htmlFor="t-notes" error={e.notes?.message} hint="Do not store ID numbers or document scans here.">
+      <Field label="Notes" htmlFor="t-notes" error={e.notes?.message} hint="Private to you. Tenants add their ID documents themselves from their profile.">
         <Textarea id="t-notes" rows={2} {...register('notes')} />
       </Field>
       <div className="flex justify-end gap-2">

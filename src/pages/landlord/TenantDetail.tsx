@@ -6,6 +6,7 @@ import { friendlyError } from '../../lib/errors'
 import { formatDate, formatDateTime, formatMoney, ordinal } from '../../lib/format'
 import type { OccupancyWithUnit } from '../../lib/types'
 import { setTenantLoginAccess } from '../../services/access'
+import { TenantDocumentsReview } from '../../components/TenantDocuments'
 import { createInvitation, getTenant, listInvitations, revokeInvitation, updateTenant } from '../../services/tenants'
 import { listTenantOccupancies } from '../../services/occupancies'
 import { listSettlements } from '../../services/settlement'
@@ -148,6 +149,8 @@ export default function TenantDetail() {
           </table>
         </Card>
       )}
+
+      {tenant.auth_user_id && <TenantDocumentsReview tenantId={tenant.id} />}
 
       {invitations.length > 0 && (
         <>

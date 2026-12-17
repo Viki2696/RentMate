@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Building2, CalendarClock, DoorOpen, ImageUp, Plus, ShieldCheck, UserCheck, Users, Wallet, Wrench } from 'lucide-react'
+import { Building2, CalendarClock, DoorOpen, IdCard, ImageUp, Plus, ShieldCheck, UserCheck, Users, Wallet, Wrench } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { useAsync } from '../../lib/useAsync'
@@ -10,6 +10,7 @@ import { getAttentionSummary } from '../../services/maintenance'
 import { addMonths, formatPeriod, monthStart } from '../../lib/money'
 import { countPendingTenantLogins, listLandlordAccounts } from '../../services/access'
 import { countPendingProofs } from '../../services/proofs'
+import { countDocumentsToCheck } from '../../services/documents'
 import { formatMoney, todayISO } from '../../lib/format'
 import { Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
 
@@ -39,11 +40,11 @@ export default function Overview() {
   const { profile } = useAuth()
   const period = monthStart(todayISO())
   const { data, error, loading, reload } = useAsync(async () => {
-    const [overview, money, attention, proofs, logins, landlords] = await Promise.all([
+    const [overview, money, attention, proofs, logins, landlords, documents] = await Promise.all([
       getLandlordOverview(), getMonthSummary(period), getAttentionSummary(), countPendingProofs(), countPendingTenantLogins(),
-      profile?.is_app_owner ? listLandlordAccounts() : Promise.resolve([]),
+      profile?.is_app_owner ? listLandlordAccounts() : Promise.resolve([]), countDocumentsToCheck(),
     ])
-    return { ...overview, money, attention, approvals: { proofs, logins, landlords: landlords.filter((l) => l.access_status === 'pending').length } }
+    return { ...overview, money, attention, approvals: { proofs, logins, documents, landlords: landlords.filter((l) => l.access_status === 'pending').length } }
   }, [period, profile?.is_app_owner])
 
   return (
@@ -51,7 +52,7 @@ export default function Overview() {
       <PageHeader title={`Hello${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`} description="Your rentals at a glance." />
       {loading && <Spinner />}
       {error && <ErrorBanner message={error} onRetry={reload} />}
-      {data && (data.approvals.proofs > 0 || data.approvals.logins > 0 || data.approvals.landlords > 0) && (
+      {data && (data.approvals.proofs > 0 || data.approvals.logins > 0 || data.approvals.landlords > 0 || data.approvals.documents > 0) && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {data.approvals.proofs > 0 && (
             <ActionCard to="/app/payments?tab=proofs" icon={<ImageUp className="size-5 text-amber-700" />} action="Check"
@@ -60,6 +61,10 @@ export default function Overview() {
           {data.approvals.logins > 0 && (
             <ActionCard to="/app/tenants?login=pending" icon={<UserCheck className="size-5 text-amber-700" />} action="Review"
               text={`${data.approvals.logins} tenant ${data.approvals.logins === 1 ? 'login' : 'logins'} waiting for approval`} />
+          )}
+          {data.approvals.documents > 0 && (
+            <ActionCard to="/app/tenants?docs=pending" icon={<IdCard className="size-5 text-amber-700" />} action="Review"
+              text={`${data.approvals.documents} ID ${data.approvals.documents === 1 ? 'document' : 'documents'} to check`} />
           )}
           {data.approvals.landlords > 0 && (
             <ActionCard to="/app/landlords" icon={<ShieldCheck className="size-5 text-amber-700" />} action="Review"

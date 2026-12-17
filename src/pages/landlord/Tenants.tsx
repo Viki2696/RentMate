@@ -56,8 +56,12 @@ export default function Tenants() {
   }, [search])
 
   const { data, error, loading, reload } = useAsync(async () => {
-    const [tenants, occs] = await Promise.all([listTenants({ status, search: debounced }), listTenantOccupancies()])
-    return tenants.map((t) => ({ ...t, current: occs.find((o) => o.tenant_id === t.id && o.status === 'active') }))
+    const [tenants, occs, docs] = await Promise.all([
+      listTenants({ status, search: debounced }), listTenantOccupancies(),
+      supabase.from('tenant_documents').select('tenant_id').eq('status', 'pending').then((r) => unwrap(r) as { tenant_id: string }[]),
+    ])
+    const docsToCheck = new Set(docs.map((d) => d.tenant_id))
+    return tenants.map((t) => ({ ...t, docsToCheck: docsToCheck.has(t.id), current: occs.find((o) => o.tenant_id === t.id && o.status === 'active') }))
   }, [status, debounced])
   const adding = params.get('new') === '1'
 
@@ -103,6 +107,7 @@ export default function Tenants() {
                     {t.login_status === 'rejected' && <Badge tone="red">Login blocked</Badge>}
                   </div>
                   {t.login_status === 'pending' && <Badge tone="amber">Login waiting</Badge>}
+                  {t.docsToCheck && <Badge tone="amber">ID to check</Badge>}
                   <ChevronRight className="size-4 text-slate-400" />
                 </Link>
               </li>

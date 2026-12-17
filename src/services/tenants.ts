@@ -2,6 +2,7 @@ import { supabase } from '../lib/supabase'
 import { appUrl } from '../lib/appUrl'
 import { unwrap } from '../lib/errors'
 import type { RecordStatus, Tenant, TenantInvitation } from '../lib/types'
+import { TENANT_COLS, withNote } from './columns'
 
 export type TenantInput = Pick<
   Tenant,
@@ -9,23 +10,23 @@ export type TenantInput = Pick<
 >
 
 export async function listTenants(opts: { status?: RecordStatus | 'all'; search?: string } = {}): Promise<Tenant[]> {
-  let q = supabase.from('tenants').select('*').order('full_name')
+  let q = supabase.from('tenants').select(TENANT_COLS).order('full_name')
   if (opts.status && opts.status !== 'all') q = q.eq('status', opts.status)
   const s = opts.search?.trim().replace(/[%,()]/g, '')
   if (s) q = q.or(`full_name.ilike.%${s}%,phone.ilike.%${s}%,email.ilike.%${s}%`)
-  return unwrap(await q)
+  return (unwrap(await q) as Omit<Tenant, 'notes'>[]).map((t) => ({ ...t, notes: '' }))
 }
 
 export async function getTenant(id: string): Promise<Tenant> {
-  return unwrap(await supabase.from('tenants').select('*').eq('id', id).single())
+  return withNote('tenants', unwrap(await supabase.from('tenants').select(TENANT_COLS).eq('id', id).single()) as Omit<Tenant, 'notes'>)
 }
 
 export async function createTenant(input: TenantInput): Promise<Tenant> {
-  return unwrap(await supabase.from('tenants').insert(input).select().single())
+  return withNote('tenants', unwrap(await supabase.from('tenants').insert(input).select(TENANT_COLS).single()) as Omit<Tenant, 'notes'>)
 }
 
 export async function updateTenant(id: string, input: Partial<TenantInput> & { status?: RecordStatus }) {
-  return unwrap(await supabase.from('tenants').update(input).eq('id', id).select().single())
+  return unwrap(await supabase.from('tenants').update(input).eq('id', id).select(TENANT_COLS).single())
 }
 
 export async function listInvitations(tenantId: string): Promise<TenantInvitation[]> {

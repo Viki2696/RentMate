@@ -72,3 +72,8 @@ Checked on every test run: RLS enabled on every public table; anon has no table 
 - Neither status column is writable by users (no column grants); changes go through `owner_set_landlord_access` and `set_tenant_login_access`, and both are in the audit log.
 - Payment screenshots live in the private `payment-proofs` bucket at `<tenant id>/<random>`; only that tenant can upload there, and only that tenant and their landlord can read. `submit_payment_proof` checks the file's owner, type (JPG/PNG/WebP) and size (5 MB). No update or delete policies.
 - `generate_rent_charges_internal` and `generate_monthly_rent_for_all` cannot be called by users; only the scheduler (pg_cron, running as the database owner) runs the monthly job.
+
+## ID documents and private notes (2026-12-17)
+- `tenant_documents` rows and the private `tenant-documents` bucket (`<tenant id>/<random>`) are visible only to that tenant and their landlord; uploads only into the tenant's own folder; images only, 5 MB; no update or delete policies.
+- Aadhaar: the database accepts only 4 digits for `id_number` (constraint), and the app sends only the last 4 digits. Tenants are asked to upload a masked Aadhaar (UIDAI guidance).
+- The `notes` columns of properties, units, tenants and occupancies are not readable by any user (column-level SELECT grants). Landlords read their own notes through `landlord_notes(kind, ids)`, which returns nothing to tenants. Queries must name their columns (see `src/services/columns.ts`); `select *` on these tables is refused.

@@ -1,9 +1,11 @@
+import { TENANT_COLS } from './columns'
 import { supabase } from '../lib/supabase'
 import { unwrap } from '../lib/errors'
 import type { Tenant } from '../lib/types'
 
 export async function getMyTenantProfile(): Promise<Tenant | null> {
-  return unwrap(await supabase.from('tenants').select('*').maybeSingle())
+  const t = unwrap(await supabase.from('tenants').select(TENANT_COLS).maybeSingle()) as Omit<Tenant, 'notes'> | null
+  return t ? { ...t, notes: '' } : null
 }
 
 export async function getMyLandlordContacts(): Promise<{ landlord_id: string; full_name: string; phone: string | null }[]> {
