@@ -1,4 +1,11 @@
 # Publishes the app to GitHub Pages (https://viki2696.github.io/RentMate/) on every push to main.
+# Order on every update: 1) tests (app + database, on a throwaway database), 2) apply any new
+# database changes to the hosted Supabase project, 3) build and publish the app.
+# If any step fails, nothing after it runs, so the live app never gets ahead of its database.
+# Step 2 needs two repository secrets (Settings > Secrets and variables > Actions):
+#   SUPABASE_ACCESS_TOKEN  a scoped Supabase personal access token
+#   SUPABASE_DB_PASSWORD   the hosted database password
+# Without them step 2 is skipped with a warning (database changes then need the manual SQL guide).
 # Only the PUBLIC Supabase address and anon key are used here. They are meant to be public
 # (they are inside the app every visitor downloads); the database's row-level security protects the data.
 # Never put the service-role key or database password in this file.
@@ -14,13 +21,22 @@ permissions:
   pages: write
   id-token: write
 
+# Updates queue up one after another (never cancelled half way through a database change).
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  build:
+  test:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 20
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -29,6 +45,67 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm test
+      - name: Database tests (throwaway local database)
+        run: |
+          bash scripts/test-db.sh | tee db-test.log
+          if grep -q 'FAIL' db-test.log; then echo '::error::Database tests failed'; exit 1; fi
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: postgres
+
+  migrate:
+    needs: test
+    runs-on: ubuntu-latest
+    concurrency:
+      group: supabase-migrate
+      cancel-in-progress: false
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+      SUPABASE_PROJECT_ID: kjvybpdkasnbxfhwhxip
+      SUPABASE_YES: 'true'
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check secrets
+        id: secrets
+        run: |
+          if [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ]; then
+            echo "ready=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::Supabase secrets are not set, so database changes were NOT applied automatically."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: supabase/setup-cli@v1
+        if: steps.secrets.outputs.ready == 'true'
+        with:
+          version: 3.6.0
+      - name: Link the hosted project
+        if: steps.secrets.outputs.ready == 'true'
+        run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+      # These database changes were applied by hand (SQL guides) before automation existed.
+      # Marking them as applied is safe to repeat and never re-runs them.
+      - name: Record the changes that were applied by hand
+        if: steps.secrets.outputs.ready == 'true'
+        run: >-
+          supabase migration repair --remote --password "$SUPABASE_DB_PASSWORD" --status applied
+          20261211000100 20261212000100 20261212000200 20261212000300
+          20261212000400 20261214000100 20261217000100
+      - name: Apply new database changes
+        if: steps.secrets.outputs.ready == 'true'
+        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+
+  build:
+    needs: migrate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       - name: Build
         run: npm run build
         env:

@@ -85,3 +85,12 @@ Every push to `main` builds and publishes the app to https://viki2696.github.io/
 In Supabase > Authentication > URL Configuration, the Site URL must be that address and
 `https://viki2696.github.io/RentMate/**` must be listed under Redirect URLs, so sign-up and
 password-reset emails open the live app. Local development still runs at `/` (`npm run dev`).
+
+### Database changes ship with the app
+
+The same workflow first runs the tests, then applies any new file in `supabase/migrations/`
+to the hosted project with `supabase db push`, and only then publishes the app. It needs two
+repository secrets (Settings > Secrets and variables > Actions): `SUPABASE_ACCESS_TOKEN`
+(a scoped Supabase personal access token) and `SUPABASE_DB_PASSWORD`. Without them the database
+step is skipped with a warning. New database changes must always be added as a new migration
+file (never by editing an old one), named with a later timestamp.
