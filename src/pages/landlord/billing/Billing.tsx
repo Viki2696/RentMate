@@ -6,11 +6,11 @@ import { friendlyError } from '../../../lib/errors'
 import { formatDate, formatMoney, todayISO } from '../../../lib/format'
 import { addMonths, CHARGE_LABEL, formatPeriod, METHOD_LABEL, monthStart, receiptNo, sumMoney } from '../../../lib/money'
 import {
-  allocatePayment, generateRent, getMonthSummary, listCharges, listDepositBalances, listMeters, listPayments, reversePayment, voidCharge,
+  allocatePayment, chargeOwnerLabel, generateRent, getMonthSummary, listCharges, listDepositBalances, listMeters, listPayments, reversePayment, voidCharge,
   type ChargeRow, type MeterWithLast,
 } from '../../../services/billing'
 import { Badge, Button, Card, cx, EmptyState, ErrorBanner, Modal, PageHeader, Select, Spinner } from '../../../components/ui'
-import { AddChargeForm, BalanceBadge, CreditForm, MeterForm, PaymentForm, ReadingForm, ReasonForm } from '../../../components/forms/BillingForms'
+import { AddChargeForm, BalanceBadge, CreditForm, EditChargeForm, MeterForm, PaymentForm, ReadingForm, ReasonForm } from '../../../components/forms/BillingForms'
 import { supabase } from '../../../lib/supabase'
 import { unwrap } from '../../../lib/errors'
 import { listUnsettledMoveOuts } from '../../../services/settlement'
@@ -108,7 +108,7 @@ function BillsTab({ period, setPeriod, refresh }: { period: string; setPeriod: (
   const [generating, setGenerating] = useState(false)
   const [notice, setNotice] = useState<{ ok: boolean; text: string } | null>(null)
   const [selected, setSelected] = useState<ChargeRow | null>(null)
-  const [action, setAction] = useState<'void' | 'credit' | null>(null)
+  const [action, setAction] = useState<'void' | 'credit' | 'edit' | null>(null)
   const { data, error, loading, reload } = useAsync(
     async () => ({ charges: await listCharges({ period, includeVoid: true }), summary: await getMonthSummary(period) }),
     [period, refresh],
@@ -154,7 +154,7 @@ function BillsTab({ period, setPeriod, refresh }: { period: string; setPeriod: (
               </Button>
             )}
           <Button variant="secondary" aria-label="Download bills as CSV" disabled={rows.length === 0} onClick={() => downloadCsv(`rentmate-bills_${period.slice(0, 7)}`, toCsv(rows, [
-            { header: 'Tenant', value: (r) => r.tenant.full_name }, { header: 'Bill', value: (r) => r.description || `${CHARGE_LABEL[r.charge_type]} ${formatPeriod(r.billing_period)}` },
+            { header: 'Tenant', value: (r) => chargeOwnerLabel(r) }, { header: 'Bill', value: (r) => r.description || `${CHARGE_LABEL[r.charge_type]} ${formatPeriod(r.billing_period)}` },
             { header: 'Type', value: (r) => CHARGE_LABEL[r.charge_type] }, { header: 'Month', value: (r) => r.billing_period.slice(0, 7) },
             { header: 'Due date', value: (r) => r.due_date }, { header: 'Amount', value: (r) => csvMoney(r.amount) }, { header: 'Credited', value: (r) => csvMoney(r.credited) },
             { header: 'Paid', value: (r) => csvMoney(r.paid) }, { header: 'Unpaid', value: (r) => csvMoney(r.outstanding) }, { header: 'Status', value: (r) => r.payment_status },
@@ -187,17 +187,20 @@ function BillsTab({ period, setPeriod, refresh }: { period: string; setPeriod: (
             <tbody className="divide-y divide-slate-100">
               {rows.map((c) => (
                 <tr key={c.charge_id} className={c.status === 'void' ? 'text-slate-400' : ''}>
-                  <td className="px-3 py-2"><Link to={`/app/tenants/${c.tenant_id}?tab=account`} className="text-brand-700 underline">{c.tenant.full_name}</Link></td>
+                  <td className="px-3 py-2">{c.tenant || c.sharers.length === 1
+                    ? <Link to={`/app/tenants/${c.tenant?.id ?? c.sharers[0].id}?tab=account`} className="text-brand-700 underline">{chargeOwnerLabel(c)}</Link>
+                    : <Link to={`/app/units/${c.unit_id}`} className="text-brand-700 underline">{chargeOwnerLabel(c)}</Link>}</td>
                   <td className="px-3 py-2">{c.description || CHARGE_LABEL[c.charge_type]}{Number(c.credited) > 0 && <span className="block text-xs text-slate-500">credit {formatMoney(c.credited)}</span>}</td>
                   <td className="hidden whitespace-nowrap px-3 py-2 sm:table-cell">{formatDate(c.due_date)}</td>
                   <td className="px-3 py-2 text-right">{formatMoney(c.amount)}</td>
                   <td className="hidden px-3 py-2 text-right font-medium sm:table-cell">{formatMoney(c.outstanding)}</td>
                   <td className="px-3 py-2"><BalanceBadge status={c.payment_status} /></td>
                   <td className="whitespace-nowrap px-3 py-2 text-right">
-                    {c.status === 'posted' && Number(c.outstanding) > 0 && (
+                    {c.status === 'posted' && (
                       <>
-                        <button className="text-xs text-brand-700 underline" onClick={() => { setSelected(c); setAction('credit') }}>Credit</button>
-                        {Number(c.paid) === 0 && <button className="ml-3 text-xs text-red-700 underline" onClick={() => { setSelected(c); setAction('void') }}>Void</button>}
+                        <button className="text-xs text-brand-700 underline" onClick={() => { setSelected(c); setAction('edit') }}>Edit</button>
+                        {Number(c.outstanding) > 0 && <button className="ml-3 text-xs text-brand-700 underline" onClick={() => { setSelected(c); setAction('credit') }}>Credit</button>}
+                        {Number(c.paid) === 0 && <button className="ml-3 text-xs text-red-700 underline" onClick={() => { setSelected(c); setAction('void') }}>Delete</button>}
                       </>
                     )}
                   </td>
@@ -215,8 +218,11 @@ function BillsTab({ period, setPeriod, refresh }: { period: string; setPeriod: (
           </table>
         </Card>
       )}
-      <Modal open={action === 'void'} onClose={() => setAction(null)} title="Void bill">
-        {selected && <ReasonForm intro={`Void "${selected.description}" for ${selected.tenant.full_name}? It stays in the history marked Void and no longer counts as owed.`} label="Reason" submitLabel="Void bill" onCancel={() => setAction(null)} onSubmit={async (r) => { await voidCharge(selected.charge_id, r); setAction(null); await reload() }} />}
+      <Modal open={action === 'edit'} onClose={() => setAction(null)} title="Edit bill">
+        {selected && <EditChargeForm charge={selected} onCancel={() => setAction(null)} onDone={() => { setAction(null); void reload() }} />}
+      </Modal>
+      <Modal open={action === 'void'} onClose={() => setAction(null)} title="Delete bill">
+        {selected && <ReasonForm intro={`Delete "${selected.description}" for ${chargeOwnerLabel(selected)}? It no longer counts as owed, and stays in the history marked Void.`} label="Reason" submitLabel="Delete bill" onCancel={() => setAction(null)} onSubmit={async (r) => { await voidCharge(selected.charge_id, r); setAction(null); await reload() }} />}
       </Modal>
       <Modal open={action === 'credit'} onClose={() => setAction(null)} title="Give a credit">
         {selected && <CreditForm chargeId={selected.charge_id} outstanding={selected.outstanding} onCancel={() => setAction(null)} onDone={() => { setAction(null); void reload() }} />}

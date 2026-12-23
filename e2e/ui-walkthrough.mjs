@@ -3,6 +3,12 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
+// Rent belongs to the unit (23 Dec 2026): the form asks for it only for a unit's first tenant.
+async function fillRent(page, value) {
+  const field = page.getByLabel('Monthly rent for the whole unit (₹)')
+  if (await field.count()) await field.fill(value)
+}
+
 const base = process.env.BASE_URL ?? 'http://localhost:5173'
 const shots = process.env.SHOTS ?? '/tmp/shots'
 const run = Date.now()
@@ -46,7 +52,7 @@ for (const [label, max, rent] of [['Room 1', '2', '4000'], ['Room 2', '1', '6500
   await L.getByRole('button', { name: 'Add unit' }).first().click()
   await L.getByLabel('Unit / room label').fill(label)
   await L.getByLabel('Max occupants').fill(max)
-  await L.getByLabel(/Default rent/).fill(rent)
+  await L.getByLabel(/Monthly rent for the whole unit/).fill(rent)
   await L.getByRole('dialog').getByRole('button', { name: 'Add unit' }).click()
   await L.getByRole('link', { name: new RegExp(label) }).waitFor()
 }
@@ -76,7 +82,7 @@ await L.getByRole('link', { name: /Room 1/ }).click()
 for (const [name, phone] of [['Asha Menon', '9000000011'], ['Bala Iyer', '9000000012']]) {
   await L.getByRole('button', { name: 'Assign tenant' }).first().click()
   await L.getByLabel('Tenant', { exact: true }).selectOption({ label: `${name} · ${phone}` })
-  await L.getByLabel("This tenant's monthly rent (₹)").fill(name.startsWith('Asha') ? '4000' : '3500')
+  await fillRent(L, name.startsWith('Asha') ? '4000' : '3500')
   await L.getByLabel(/Security deposit/).fill('8000')
   await L.getByRole('dialog').getByRole('button', { name: 'Assign tenant' }).click()
   await L.getByRole('link', { name }).first().waitFor()

@@ -31,8 +31,10 @@ export default function MyRental() {
             items={[
               ['Address', current.unit.property.address],
               ['Moved in', formatDate(current.move_in_date)],
-              ['Monthly rent', formatMoney(current.agreed_rent)],
-              ['Rent due', `${ordinal(current.rent_due_day)} of each month`],
+              ['Monthly rent', current.unit.unit_rent
+                ? `${formatMoney(current.unit.unit_rent)} for the whole room, one shared bill for everyone living here`
+                : formatMoney(current.agreed_rent)],
+              ['Rent due', `${ordinal(current.unit.unit_rent ? current.unit.rent_due_day ?? 5 : current.rent_due_day)} of the next month (billed after each month)`],
               ['Deposit agreed', formatMoney(current.deposit_agreed)],
               ['Expected move-out', formatDate(current.expected_move_out_date)],
             ]}

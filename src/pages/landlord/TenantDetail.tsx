@@ -109,8 +109,8 @@ export default function TenantDetail() {
             </div>
             <dl className="mt-3 grid grid-cols-2 gap-2 text-sm sm:grid-cols-4">
               <div><dt className="text-xs text-slate-500">Moved in</dt><dd>{formatDate(current.move_in_date)}</dd></div>
-              <div><dt className="text-xs text-slate-500">Rent</dt><dd>{formatMoney(current.agreed_rent)}</dd></div>
-              <div><dt className="text-xs text-slate-500">Due</dt><dd>{ordinal(current.rent_due_day)} of month</dd></div>
+              <div><dt className="text-xs text-slate-500">Rent</dt><dd>{current.unit.unit_rent ? `Shares ${formatMoney(current.unit.unit_rent)} unit rent` : formatMoney(current.agreed_rent)}</dd></div>
+              <div><dt className="text-xs text-slate-500">Due</dt><dd>{ordinal(current.unit.unit_rent ? current.unit.rent_due_day ?? 5 : current.rent_due_day)} of month</dd></div>
               <div><dt className="text-xs text-slate-500">Deposit agreed</dt><dd>{formatMoney(current.deposit_agreed)}</dd></div>
             </dl>
           </Card>

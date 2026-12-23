@@ -6,10 +6,10 @@ import { formatDate, formatMoney } from '../lib/format'
 import { CHARGE_LABEL, depositLineIsOut, depositLineLabel, formatPeriod, fromPaise, METHOD_LABEL, receiptNo, sumMoney, toPaise } from '../lib/money'
 import type { OccupancyWithUnit } from '../lib/types'
 import {
-  getDepositBalance, listCharges, listDepositTransactions, listMeters, listPayments, reverseDeposit, type MeterWithLast,
+  getDepositBalance, listCharges, listDepositTransactions, listMeters, listPayments, reverseDeposit, voidCharge, type ChargeRow, type MeterWithLast,
 } from '../services/billing'
 import { Badge, Button, Card, ErrorBanner, Modal, Spinner } from './ui'
-import { AddChargeForm, BalanceBadge, DepositForm, MeterForm, PaymentForm, ReadingForm, ReasonForm } from './forms/BillingForms'
+import { AddChargeForm, BalanceBadge, DepositForm, EditChargeForm, MeterForm, PaymentForm, ReadingForm, ReasonForm } from './forms/BillingForms'
 
 /** Landlord view of one tenant's money: bills, payments, deposit and meters. */
 export function TenantAccount({ tenantId, current }: { tenantId: string; current?: OccupancyWithUnit }) {
@@ -17,6 +17,7 @@ export function TenantAccount({ tenantId, current }: { tenantId: string; current
   const [modal, setModal] = useState<'payment' | 'charge' | 'deposit' | 'meter' | null>(null)
   const [reading, setReading] = useState<MeterWithLast | null>(null)
   const [reversingDeposit, setReversingDeposit] = useState<string | null>(null)
+  const [fixing, setFixing] = useState<{ charge: ChargeRow; mode: 'edit' | 'delete' } | null>(null)
   const { data, error, loading, reload } = useAsync(async () => {
     const [charges, payments, meters, deposit, depositTxns] = await Promise.all([
       listCharges({ tenantId }),
@@ -61,7 +62,13 @@ export function TenantAccount({ tenantId, current }: { tenantId: string; current
               {unpaid.map((c) => (
                 <li key={c.charge_id} className="flex items-center justify-between gap-2 py-2">
                   <span>{c.description || `${CHARGE_LABEL[c.charge_type]} ${formatPeriod(c.billing_period)}`}<span className="block text-xs text-slate-500">Due {formatDate(c.due_date)}</span></span>
-                  <span className="flex items-center gap-2"><span className="font-medium">{formatMoney(c.outstanding)}</span><BalanceBadge status={c.payment_status} /></span>
+                  <span className="flex flex-col items-end gap-1">
+                    <span className="flex items-center gap-2"><span className="font-medium">{formatMoney(c.outstanding)}</span><BalanceBadge status={c.payment_status} /></span>
+                    <span className="flex gap-3 text-xs">
+                      <button type="button" className="text-brand-700 underline" onClick={() => setFixing({ charge: c, mode: 'edit' })}>Edit</button>
+                      {Number(c.paid) === 0 && <button type="button" className="text-red-700 underline" onClick={() => setFixing({ charge: c, mode: 'delete' })}>Delete</button>}
+                    </span>
+                  </span>
                 </li>
               ))}
             </ul>
@@ -144,6 +151,12 @@ export function TenantAccount({ tenantId, current }: { tenantId: string; current
       </Modal>
       <Modal open={!!reversingDeposit} onClose={() => setReversingDeposit(null)} title="Reverse deposit entry">
         {reversingDeposit && <ReasonForm intro="The entry stays in the history, crossed out, and stops counting towards the deposit held." label="Reason" submitLabel="Reverse entry" onCancel={() => setReversingDeposit(null)} onSubmit={async (r) => { await reverseDeposit(reversingDeposit, r); setReversingDeposit(null); await reload() }} />}
+      </Modal>
+      <Modal open={fixing?.mode === 'edit'} onClose={() => setFixing(null)} title="Edit bill">
+        {fixing && <EditChargeForm charge={fixing.charge} onCancel={() => setFixing(null)} onDone={() => { setFixing(null); void reload() }} />}
+      </Modal>
+      <Modal open={fixing?.mode === 'delete'} onClose={() => setFixing(null)} title="Delete bill">
+        {fixing && <ReasonForm intro={`Delete "${fixing.charge.description}"? It no longer counts as owed, and stays in the history marked Void.`} label="Reason" submitLabel="Delete bill" onCancel={() => setFixing(null)} onSubmit={async (r) => { await voidCharge(fixing.charge.charge_id, r); setFixing(null); await reload() }} />}
       </Modal>
     </section>
   )

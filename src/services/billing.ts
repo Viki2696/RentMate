@@ -8,32 +8,91 @@ import type {
 // in one transaction. The browser never inserts ledger rows directly.
 
 export interface TenantRef { id: string; full_name: string }
-export type ChargeRow = ChargeBalance & { tenant: TenantRef }
+export interface UnitRef { id: string; label: string }
+/** `tenant` is null for a unit's shared rent bill; then `unit` names the room. */
+export type ChargeRow = ChargeBalance & { tenant: TenantRef | null; unit: UnitRef | null; sharers: TenantRef[] }
 export type PaymentRow = PaymentBalance & { tenant: TenantRef }
 
-async function tenantMap(ids: string[]): Promise<Map<string, TenantRef>> {
-  const unique = [...new Set(ids)]
+async function unitMap(ids: (string | null | undefined)[]): Promise<Map<string, UnitRef>> {
+  const unique = [...new Set(ids.filter((x): x is string => !!x))]
+  if (unique.length === 0) return new Map()
+  const rows = unwrap(await supabase.from('units').select('id, label').in('id', unique)) as UnitRef[]
+  return new Map(rows.map((r) => [r.id, r]))
+}
+
+type Stay = { unit_id: string; move_in_date: string; move_out_date: string | null; tenant: TenantRef }
+
+/** Landlord only: who lived in each unit, to name the sharers of a shared bill. */
+async function unitStays(unitIds: (string | null | undefined)[]): Promise<Stay[]> {
+  const unique = [...new Set(unitIds.filter((x): x is string => !!x))]
+  if (unique.length === 0) return []
+  return unwrap(await supabase.from('occupancies').select('unit_id, move_in_date, move_out_date, tenant:tenants(id, full_name)').in('unit_id', unique)) as unknown as Stay[]
+}
+
+async function withRefs(rows: ChargeBalance[], sharers = true): Promise<ChargeRow[]> {
+  const [tenants, units, stays] = await Promise.all([
+    tenantMap(rows.map((r) => r.tenant_id)), unitMap(rows.map((r) => r.unit_id)), sharers ? unitStays(rows.map((r) => r.unit_id)) : Promise.resolve([]),
+  ])
+  return rows.map((r) => {
+    const next = addOneMonth(r.billing_period)
+    return {
+      ...r,
+      tenant: r.tenant_id ? tenants.get(r.tenant_id) ?? { id: r.tenant_id, full_name: 'Tenant' } : null,
+      unit: r.unit_id ? units.get(r.unit_id) ?? { id: r.unit_id, label: 'Room' } : null,
+      sharers: r.unit_id
+        ? stays.filter((s) => s.unit_id === r.unit_id && s.move_in_date < next && (!s.move_out_date || s.move_out_date > r.billing_period)).map((s) => s.tenant)
+        : [],
+    }
+  })
+}
+
+function addOneMonth(period: string): string {
+  const [y, m] = period.split('-').map(Number)
+  return m === 12 ? `${y + 1}-01-01` : `${y}-${String(m + 1).padStart(2, '0')}-01`
+}
+
+/** Who a bill is for, in words: the tenant, or "Asha, Bala · Room 1 (shared)". */
+export function chargeOwnerLabel(c: ChargeRow): string {
+  if (c.tenant) return c.tenant.full_name
+  if (c.sharers.length === 1) return c.sharers[0].full_name
+  const room = `${c.unit?.label ?? 'Room'} (shared)`
+  return c.sharers.length ? `${c.sharers.map((s) => s.full_name).join(', ')} · ${room}` : room
+}
+
+async function tenantMap(ids: (string | null)[]): Promise<Map<string, TenantRef>> {
+  const unique = [...new Set(ids.filter((x): x is string => !!x))]
   if (unique.length === 0) return new Map()
   const rows = unwrap(await supabase.from('tenants').select('id, full_name').in('id', unique)) as TenantRef[]
   return new Map(rows.map((r) => [r.id, r]))
 }
 
-export async function listCharges(opts: { period?: string; tenantId?: string; occupancyId?: string; includeVoid?: boolean } = {}): Promise<ChargeRow[]> {
-  let q = supabase.from('charge_balances').select('*').order('due_date', { ascending: false }).order('charge_type')
+/**
+ * Bills. With tenantId, the tenant's own bills plus their room's shared rent bills
+ * (database function tenant_charges); otherwise every bill the user may see.
+ */
+export async function listCharges(opts: { period?: string; tenantId?: string; occupancyId?: string; includeVoid?: boolean; sharers?: boolean } = {}): Promise<ChargeRow[]> {
+  let q = opts.tenantId
+    ? supabase.rpc('tenant_charges', { p_tenant_id: opts.tenantId }).select('*')
+    : supabase.from('charge_balances').select('*')
+  q = q.order('due_date', { ascending: false }).order('charge_type')
   if (opts.period) q = q.eq('billing_period', opts.period)
-  if (opts.tenantId) q = q.eq('tenant_id', opts.tenantId)
   if (opts.occupancyId) q = q.eq('occupancy_id', opts.occupancyId)
   if (!opts.includeVoid) q = q.eq('status', 'posted')
-  const rows = unwrap(await q) as ChargeBalance[]
-  const tenants = await tenantMap(rows.map((r) => r.tenant_id))
-  return rows.map((r) => ({ ...r, tenant: tenants.get(r.tenant_id) ?? { id: r.tenant_id, full_name: 'Tenant' } }))
+  return withRefs(unwrap(await q) as ChargeBalance[], opts.sharers ?? true)
 }
 
-export async function listOutstandingCharges(tenantId: string): Promise<ChargeBalance[]> {
-  return unwrap(
-    await supabase.from('charge_balances').select('*').eq('tenant_id', tenantId).eq('status', 'posted').gt('outstanding', 0)
+/** Unpaid bills a tenant can pay towards: their own and their room's shared bills. */
+export async function listOutstandingCharges(tenantId: string): Promise<ChargeRow[]> {
+  return withRefs(unwrap(
+    await supabase.rpc('tenant_charges', { p_tenant_id: tenantId }).select('*').eq('status', 'posted').gt('outstanding', 0)
       .order('due_date').order('charge_type'),
-  )
+  ) as ChargeBalance[])
+}
+
+export async function editCharge(chargeId: string, input: { amount: string; description: string; dueDate: string; reason: string }) {
+  unwrap(await supabase.rpc('edit_charge', {
+    p_charge_id: chargeId, p_amount: input.amount, p_description: input.description, p_due_date: input.dueDate, p_reason: input.reason,
+  }))
 }
 
 export async function getChargeDetail(chargeId: string) {
@@ -123,11 +182,11 @@ export async function getReceipt(paymentId: string): Promise<Receipt> {
   const [tenant, allocs, landlord] = await Promise.all([
     supabase.from('tenants').select('full_name, phone').eq('id', payment.payer_tenant_id).single(),
     supabase.from('payment_allocations')
-      .select('allocated_amount, charge:charges(id, description, charge_type, billing_period, occupancy:occupancies(unit:units(label, property:properties(name, address))))')
+      .select('allocated_amount, charge:charges(id, description, charge_type, billing_period, occupancy:occupancies(unit:units(label, property:properties(name, address))), unit:units(label, property:properties(name, address)))')
       .eq('payment_id', paymentId),
     supabase.from('profiles').select('full_name, phone').eq('id', payment.owner_id).maybeSingle(),
   ])
-  type A = { allocated_amount: string; charge: { id: string; description: string; charge_type: ChargeType; billing_period: string; occupancy: { unit: Receipt['unit'] } } }
+  type A = { allocated_amount: string; charge: { id: string; description: string; charge_type: ChargeType; billing_period: string; occupancy: { unit: Receipt['unit'] } | null; unit: Receipt['unit'] } }
   const a = unwrap(allocs) as unknown as A[]
   let landlordRow = (landlord.data as Receipt['landlord']) ?? null
   if (!landlordRow) {
@@ -140,7 +199,7 @@ export async function getReceipt(paymentId: string): Promise<Receipt> {
     payment,
     tenant: unwrap(tenant) as Receipt['tenant'],
     landlord: landlordRow,
-    unit: a[0]?.charge.occupancy.unit ?? null,
+    unit: a[0] ? a[0].charge.occupancy?.unit ?? a[0].charge.unit ?? null : null,
     lines: a.map((x) => ({
       charge_id: x.charge.id, description: x.charge.description, charge_type: x.charge.charge_type,
       billing_period: x.charge.billing_period, allocated_amount: x.allocated_amount,

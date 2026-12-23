@@ -7,6 +7,8 @@ import { friendlyError, unwrap } from '../../lib/errors'
 import { todayISO } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { assignTenant } from '../../services/occupancies'
+import { setUnitRent } from '../../services/units'
+import { formatMoney, ordinal } from '../../lib/format'
 import { Button, ErrorBanner, Field, Input, Select, Spinner, Textarea } from '../ui'
 import { moneyString } from '../../lib/validation'
 
@@ -16,7 +18,7 @@ const schema = z
     tenant_id: z.string().min(1, 'Choose a tenant'),
     move_in_date: z.iso.date('Choose a move-in date'),
     expected_move_out_date: z.union([z.literal(''), z.iso.date()]),
-    agreed_rent: moneyString,
+    unit_rent: z.union([z.literal(''), moneyString]),
     rent_due_day: z.coerce.number<number>().int().min(1, '1 to 28').max(28, '1 to 28'),
     deposit_agreed: moneyString,
     agreement_reference: z.string().trim().max(120),
@@ -28,7 +30,10 @@ const schema = z
   })
 type Values = z.infer<typeof schema>
 
-interface UnitOption { id: string; label: string; max_occupants: number; default_rent: string | null; property: { name: string }; occupancies: { status: string }[] }
+interface UnitOption {
+  id: string; label: string; max_occupants: number; default_rent: string | null; unit_rent: string | null; rent_due_day: number
+  property: { name: string }; occupancies: { status: string }[]
+}
 interface TenantOption { id: string; full_name: string; phone: string; occupancies: { status: string }[] }
 
 /**
@@ -39,7 +44,7 @@ export function AssignForm({ unitId, tenantId, onDone, onCancel }: { unitId?: st
   const [error, setError] = useState<string | null>(null)
   const options = useAsync(async () => {
     const [units, tenants] = await Promise.all([
-      supabase.from('units').select('id, label, max_occupants, default_rent, property:properties!inner(name, status), occupancies(status)').eq('status', 'active').eq('property.status', 'active').order('label'),
+      supabase.from('units').select('id, label, max_occupants, default_rent, unit_rent, rent_due_day, property:properties!inner(name, status), occupancies(status)').eq('status', 'active').eq('property.status', 'active').order('label'),
       supabase.from('tenants').select('id, full_name, phone, occupancies(status)').eq('status', 'active').order('full_name'),
     ])
     const u = (unwrap(units) as unknown as UnitOption[]).filter(
@@ -58,7 +63,7 @@ export function AssignForm({ unitId, tenantId, onDone, onCancel }: { unitId?: st
       tenant_id: tenantId ?? '',
       move_in_date: todayISO(),
       expected_move_out_date: '',
-      agreed_rent: '',
+      unit_rent: '',
       rent_due_day: 5,
       deposit_agreed: '0',
       agreement_reference: '',
@@ -69,14 +74,25 @@ export function AssignForm({ unitId, tenantId, onDone, onCancel }: { unitId?: st
 
   const submit = handleSubmit(async (v) => {
     setError(null)
+    const u = options.data?.units.find((x) => x.id === v.unit_id)
+    const needRent = !u?.unit_rent
+    if (needRent && !(Number(v.unit_rent) > 0)) return setError("Enter the unit's monthly rent.")
     try {
-      await assignTenant({ ...v, expected_move_out_date: v.expected_move_out_date || null })
+      // Rent belongs to the unit: asked once (first tenant), then shared by everyone living there.
+      if (needRent) await setUnitRent(v.unit_id, v.unit_rent, v.rent_due_day)
+      const { unit_rent: _ignored, ...rest } = v
+      void _ignored
+      await assignTenant({
+        ...rest, agreed_rent: '0', rent_due_day: needRent ? v.rent_due_day : u!.rent_due_day,
+        expected_move_out_date: v.expected_move_out_date || null,
+      })
       onDone()
     } catch (e) {
       setError(friendlyError(e))
     }
   })
 
+  const activeIn = (u: UnitOption) => u.occupancies.filter((o) => o.status === 'active').length
   if (options.loading) return <Spinner />
   if (options.error) return <ErrorBanner message={options.error} onRetry={options.reload} />
   const { units, tenants } = options.data!
@@ -97,7 +113,7 @@ export function AssignForm({ unitId, tenantId, onDone, onCancel }: { unitId?: st
             {...register('unit_id', {
               onChange: (ev) => {
                 const u = units.find((x) => x.id === ev.target.value)
-                if (u?.default_rent) setValue('agreed_rent', u.default_rent)
+                if (u?.default_rent) setValue('unit_rent', u.default_rent)
               },
             })}
           >
@@ -130,17 +146,28 @@ export function AssignForm({ unitId, tenantId, onDone, onCancel }: { unitId?: st
         <Field label="Expected move-out (optional)" htmlFor="a-exp" error={e.expected_move_out_date?.message}>
           <Input id="a-exp" type="date" aria-invalid={!!e.expected_move_out_date} {...register('expected_move_out_date')} />
         </Field>
-        <Field
-          label="This tenant's monthly rent (₹)"
-          htmlFor="a-rent"
-          error={e.agreed_rent?.message}
-          hint={unit?.default_rent ? `Unit default ₹${unit.default_rent}. Set each sharer's own share.` : 'Each sharer has their own rent.'}
-        >
-          <Input id="a-rent" inputMode="decimal" aria-invalid={!!e.agreed_rent} {...register('agreed_rent')} />
-        </Field>
-        <Field label="Rent due day of month" htmlFor="a-due" error={e.rent_due_day?.message} hint="1 to 28">
-          <Input id="a-due" type="number" min={1} max={28} inputMode="numeric" aria-invalid={!!e.rent_due_day} {...register('rent_due_day')} />
-        </Field>
+        {unit && unit.unit_rent ? (
+          <div className="rounded-lg bg-brand-50 p-3 text-sm text-slate-700 sm:col-span-2" role="note">
+            Unit rent: <strong>{formatMoney(unit.unit_rent)}</strong> a month for the whole unit, due on the {ordinal(unit.rent_due_day)}.
+            {activeIn(unit) > 0 ? ` It is shared with the ${activeIn(unit)} tenant(s) already living here, as one bill.` : ''} No need to enter rent again.
+          </div>
+        ) : (
+          <>
+            <Field
+              label="Monthly rent for the whole unit (₹)"
+              htmlFor="a-rent"
+              error={e.unit_rent?.message}
+              hint={unit && activeIn(unit) > 0
+                ? `${activeIn(unit)} tenant(s) already live here with separate rents. Enter the unit's TOTAL rent; from the next bill, one shared bill replaces their separate ones.`
+                : 'Everyone who lives in this unit shares this rent as one monthly bill. You set it once.'}
+            >
+              <Input id="a-rent" inputMode="decimal" aria-invalid={!!e.unit_rent} {...register('unit_rent')} />
+            </Field>
+            <Field label="Rent due day of month" htmlFor="a-due" error={e.rent_due_day?.message} hint="1 to 28">
+              <Input id="a-due" type="number" min={1} max={28} inputMode="numeric" aria-invalid={!!e.rent_due_day} {...register('rent_due_day')} />
+            </Field>
+          </>
+        )}
         <Field label="Security deposit agreed (₹)" htmlFor="a-dep" error={e.deposit_agreed?.message} hint="Record the deposit when you receive it, from the tenant's page">
           <Input id="a-dep" inputMode="decimal" aria-invalid={!!e.deposit_agreed} {...register('deposit_agreed')} />
         </Field>

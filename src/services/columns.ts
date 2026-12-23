@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 // the database does not let anyone read the `notes` columns directly. Screens ask for these
 // columns, and landlords get their notes through landlord_notes().
 export const PROPERTY_COLS = 'id, owner_id, name, address, timezone, currency, status, created_at, updated_at'
-export const UNIT_COLS = 'id, owner_id, property_id, label, floor, unit_type, max_occupants, default_rent, status, created_at, updated_at'
+export const UNIT_COLS = 'id, owner_id, property_id, label, floor, unit_type, max_occupants, default_rent, unit_rent, rent_due_day, status, created_at, updated_at'
 export const TENANT_COLS =
   'id, owner_id, auth_user_id, full_name, phone, email, emergency_contact_name, emergency_contact_phone, status, created_at, updated_at, login_status, login_reviewed_at'
 export const OCCUPANCY_COLS =

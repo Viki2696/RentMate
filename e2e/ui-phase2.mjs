@@ -4,6 +4,12 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
+// Rent belongs to the unit (23 Dec 2026): the form asks for it only for a unit's first tenant.
+async function fillRent(page, value) {
+  const field = page.getByLabel('Monthly rent for the whole unit (₹)')
+  if (await field.count()) await field.fill(value)
+}
+
 const base = process.env.BASE_URL ?? 'http://localhost:5173'
 const shots = process.env.SHOTS ?? '/tmp/shots'
 const run = Date.now()
@@ -35,11 +41,15 @@ await L.goto(`${base}/app/properties?new=1`)
 await L.getByLabel('Property name').fill('Green Villa')
 await L.getByRole('button', { name: 'Add property' }).last().click()
 await L.getByRole('heading', { name: 'Green Villa' }).waitFor()
-await L.getByRole('button', { name: 'Add unit' }).first().click()
-await L.getByLabel('Unit / room label').fill('Room 1')
-await L.getByLabel('Max occupants').fill('2')
-await L.getByRole('dialog').getByRole('button', { name: 'Add unit' }).click()
-await L.getByRole('link', { name: /Room 1/ }).waitFor()
+// Since 23 Dec 2026 a shared room gets ONE bill (see ui-unit-rent.mjs), so the per-tenant
+// ledger checks here use two single rooms.
+for (const room of ['Room 1', 'Room 2']) {
+  await L.getByRole('button', { name: 'Add unit' }).first().click()
+  await L.getByLabel('Unit / room label').fill(room)
+  await L.getByLabel('Max occupants').fill('1')
+  await L.getByRole('dialog').getByRole('button', { name: 'Add unit' }).click()
+  await L.getByRole('link', { name: new RegExp(room) }).waitFor()
+}
 const tenants = [['Asha Menon', '9000000011', '4000'], ['Bala Iyer', '9000000012', '3500']]
 for (const [name, phone] of tenants) {
   await L.goto(`${base}/app/tenants?new=1`)
@@ -48,14 +58,14 @@ for (const [name, phone] of tenants) {
   await L.getByRole('button', { name: 'Add tenant' }).last().click()
   await L.getByRole('heading', { name }).waitFor()
 }
-await L.goto(`${base}/app/properties`)
-await L.getByRole('link', { name: /Green Villa/ }).click()
-await L.getByRole('link', { name: /Room 1/ }).click()
-for (const [name, phone, rent] of tenants) {
+for (const [i, [name, phone, rent]] of tenants.entries()) {
+  await L.goto(`${base}/app/properties`)
+  await L.getByRole('link', { name: /Green Villa/ }).click()
+  await L.getByRole('link', { name: new RegExp(`Room ${i + 1}`) }).click()
   await L.getByRole('button', { name: 'Assign tenant' }).first().click()
   await L.getByLabel('Tenant', { exact: true }).selectOption({ label: `${name} · ${phone}` })
   await L.getByLabel('Move-in date').fill(monthStart)
-  await L.getByLabel("This tenant's monthly rent (₹)").fill(rent)
+  await fillRent(L, rent)
   await L.getByLabel(/Security deposit/).fill('8000')
   await L.getByRole('dialog').getByRole('button', { name: 'Assign tenant' }).click()
   await L.getByRole('link', { name }).first().waitFor()

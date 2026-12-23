@@ -28,7 +28,7 @@ export function UnitForm({ initial, onSubmit, onCancel }: { initial?: Unit; onSu
       floor: initial?.floor ?? '',
       unit_type: initial?.unit_type ?? 'room',
       max_occupants: initial?.max_occupants ?? 1,
-      default_rent: initial?.default_rent ?? '',
+      default_rent: initial ? initial.unit_rent ?? '' : '',
       notes: initial?.notes ?? '',
     },
   })
@@ -64,7 +64,7 @@ export function UnitForm({ initial, onSubmit, onCancel }: { initial?: Unit; onSu
           <Input id="u-max" type="number" min={1} max={20} inputMode="numeric" aria-invalid={!!e.max_occupants} {...register('max_occupants')} />
         </Field>
       </div>
-      <Field label="Default rent per tenant (₹, optional)" htmlFor="u-rent" error={e.default_rent?.message} hint="Pre-fills new assignments. Changing it never alters existing tenancies.">
+      <Field label="Monthly rent for the whole unit (₹, optional)" htmlFor="u-rent" error={e.default_rent?.message} hint="Everyone living here shares this as one bill. A change applies to bills made from now on.">
         <Input id="u-rent" inputMode="decimal" aria-invalid={!!e.default_rent} {...register('default_rent')} />
       </Field>
       <Field label="Notes" htmlFor="u-notes" error={e.notes?.message}>

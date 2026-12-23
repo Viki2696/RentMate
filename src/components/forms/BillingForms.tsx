@@ -10,7 +10,7 @@ import { moneyString } from '../../lib/validation'
 import { CHARGE_LABEL, formatPeriod, fromPaise, METHOD_LABEL, toPaise } from '../../lib/money'
 import type { ChargeType, MeterType, PaymentMethod } from '../../lib/types'
 import {
-  addCharge, addMeter, creditCharge, listOutstandingCharges, recordDeposit, recordPayment, recordReading, type MeterWithLast,
+  addCharge, addMeter, creditCharge, editCharge, listOutstandingCharges, recordDeposit, recordPayment, recordReading, type MeterWithLast,
 } from '../../services/billing'
 import { Badge, Button, ErrorBanner, Field, Input, Select, Spinner, Textarea } from '../ui'
 
@@ -290,6 +290,47 @@ export function CreditForm({ chargeId, outstanding, onDone, onCancel }: { charge
       </Field>
       <Field label="Reason" htmlFor="cr-reason" error={formState.errors.reason?.message}><Input id="cr-reason" {...register('reason')} /></Field>
       <FormActions onCancel={onCancel} submitLabel="Give credit" loading={formState.isSubmitting} />
+    </form>
+  )
+}
+
+/** Fix a bill: amount, description and due date, with a reason that is kept in the history. */
+export function EditChargeForm({ charge, onDone, onCancel }: {
+  charge: { charge_id: string; amount: string; description: string; due_date: string; paid: string; credited: string }
+  onDone: () => void; onCancel: () => void
+}) {
+  const settled = toPaise(charge.paid) + toPaise(charge.credited)
+  const schema = z.object({
+    amount: moneyString.refine((v) => toPaise(v) > 0, 'More than zero').refine((v) => toPaise(v) >= settled, `At least ${fromPaise(settled)} (already paid or credited)`),
+    description: z.string().trim().min(1, 'Enter a description').max(200),
+    due_date: z.iso.date('Choose a due date'),
+    reason: z.string().trim().min(3, 'Please give a reason').max(500),
+  })
+  const [error, setError] = useState<string | null>(null)
+  const { register, handleSubmit, formState } = useForm<z.infer<typeof schema>>({
+    resolver: zodResolver(schema),
+    defaultValues: { amount: charge.amount, description: charge.description, due_date: charge.due_date, reason: '' },
+  })
+  const e = formState.errors
+  const submit = handleSubmit(async (v) => {
+    setError(null)
+    try {
+      await editCharge(charge.charge_id, { amount: v.amount, description: v.description, dueDate: v.due_date, reason: v.reason })
+      onDone()
+    } catch (err) {
+      setError(friendlyError(err))
+    }
+  })
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      {error && <ErrorBanner message={error} />}
+      <Field label="Amount (₹)" htmlFor="ed-amount" error={e.amount?.message} hint={settled > 0 ? `Already paid or credited: ${formatMoney(fromPaise(settled))}` : undefined}>
+        <Input id="ed-amount" inputMode="decimal" {...register('amount')} />
+      </Field>
+      <Field label="Description" htmlFor="ed-desc" error={e.description?.message}><Input id="ed-desc" {...register('description')} /></Field>
+      <Field label="Due date" htmlFor="ed-due" error={e.due_date?.message}><Input id="ed-due" type="date" {...register('due_date')} /></Field>
+      <Field label="Reason for the change" htmlFor="ed-reason" error={e.reason?.message}><Input id="ed-reason" placeholder="e.g. Wrong amount entered" {...register('reason')} /></Field>
+      <FormActions onCancel={onCancel} submitLabel="Save changes" loading={formState.isSubmitting} />
     </form>
   )
 }

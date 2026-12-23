@@ -33,9 +33,24 @@ export async function getUnit(id: string): Promise<UnitWithProperty> {
 }
 
 export async function createUnit(propertyId: string, input: UnitInput): Promise<Unit> {
-  return withNote('units', unwrap(await supabase.from('units').insert({ ...input, property_id: propertyId }).select(UNIT_COLS).single()) as Omit<Unit, 'notes'>)
+  const unit = withNote('units', unwrap(await supabase.from('units').insert({ ...input, property_id: propertyId }).select(UNIT_COLS).single()) as Omit<Unit, 'notes'>)
+  const u = await unit
+  if (input.default_rent) await setUnitRent(u.id, input.default_rent)
+  return u
 }
 
 export async function updateUnit(id: string, input: Partial<UnitInput> & { status?: RecordStatus }) {
+  // The rent field of the unit form is the whole unit's rent (shared by everyone living there).
+  if (input.default_rent) await setUnitRent(id, input.default_rent)
   return unwrap(await supabase.from('units').update(input).eq('id', id).select(UNIT_COLS).single())
+}
+
+/** Sets the whole unit's monthly rent (shared by everyone living there) and its due day. */
+export async function setUnitRent(unitId: string, amount: string, dueDay?: number) {
+  unwrap(await supabase.rpc('set_unit_rent', { p_unit_id: unitId, p_amount: amount, p_due_day: dueDay ?? null }))
+}
+
+/** Units with several current tenants but no unit rent yet (set up before rent moved to the unit). */
+export async function listUnitsNeedingRent(): Promise<UnitWithCounts[]> {
+  return (await listUnits()).filter((u) => u.status === 'active' && !u.unit_rent && u.active_occupants > 1)
 }

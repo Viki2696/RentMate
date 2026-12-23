@@ -4,6 +4,12 @@
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 
+// Rent belongs to the unit (23 Dec 2026): the form asks for it only for a unit's first tenant.
+async function fillRent(page, value) {
+  const field = page.getByLabel('Monthly rent for the whole unit (₹)')
+  if (await field.count()) await field.fill(value)
+}
+
 const base = process.env.BASE_URL ?? 'http://localhost:5173'
 const shots = process.env.SHOTS ?? '/tmp/shots'
 const run = Date.now()
@@ -55,7 +61,7 @@ await L.getByRole('heading', { name: 'Asha Menon' }).waitFor()
 await L.getByRole('button', { name: 'Assign unit' }).click()
 await L.getByLabel('Unit', { exact: true }).selectOption({ index: 1 })
 await L.getByLabel('Move-in date').fill(prevMonthStart)
-await L.getByLabel("This tenant's monthly rent (₹)").fill('4000')
+await fillRent(L, '4000')
 await L.getByLabel(/Security deposit/).fill('8000')
 await L.getByRole('dialog').getByRole('button', { name: 'Assign tenant' }).click()
 await L.getByText('Current tenancy').waitFor()

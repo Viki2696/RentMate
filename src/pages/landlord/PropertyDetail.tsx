@@ -79,7 +79,7 @@ export default function PropertyDetail() {
                   <Link to={`/app/units/${u.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-slate-50">
                     <div className="min-w-0 flex-1">
                       <p className="font-medium">{u.label} <span className="text-sm font-normal capitalize text-slate-500">· {u.unit_type}{u.floor ? ` · Floor ${u.floor}` : ''}</span></p>
-                      <p className="text-xs text-slate-500">Default rent {formatMoney(u.default_rent)}</p>
+                      <p className="text-xs text-slate-500">{u.unit_rent ? `Unit rent ${formatMoney(u.unit_rent)}` : u.active_occupants > 1 ? 'Unit rent: please confirm' : 'Unit rent not set'}</p>
                     </div>
                     <Badge tone={u.active_occupants === 0 ? 'amber' : full ? 'green' : 'blue'}>
                       {u.active_occupants === 0 ? 'Vacant' : `${u.active_occupants}/${u.max_occupants} occupied`}

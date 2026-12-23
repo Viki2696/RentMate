@@ -59,6 +59,9 @@ export interface Unit {
   unit_type: UnitType
   max_occupants: number
   default_rent: string | null
+  /** Whole unit's monthly rent, shared by everyone living there (null = not set yet). */
+  unit_rent?: string | null
+  rent_due_day?: number
   notes: string
   status: RecordStatus
 }
@@ -106,7 +109,7 @@ export interface TenantInvitation {
 
 export type OccupancyWithTenant = Occupancy & { tenant: Pick<Tenant, 'id' | 'full_name' | 'phone'> }
 export type OccupancyWithUnit = Occupancy & {
-  unit: Pick<Unit, 'id' | 'label' | 'property_id'> & { property: Pick<Property, 'id' | 'name' | 'address'> }
+  unit: Pick<Unit, 'id' | 'label' | 'property_id' | 'unit_rent' | 'rent_due_day'> & { property: Pick<Property, 'id' | 'name' | 'address'> }
 }
 
 // ---------------------------------------------------------------- Phase 2
@@ -118,8 +121,10 @@ export type BalanceStatus = 'due' | 'part_paid' | 'paid' | 'overdue' | 'void'
 export interface ChargeBalance {
   charge_id: string
   owner_id: string
-  occupancy_id: string
-  tenant_id: string
+  /** Null for a unit's shared rent bill. */
+  occupancy_id: string | null
+  /** Null for a unit's shared rent bill (then unit_id is set). */
+  tenant_id: string | null
   charge_type: ChargeType
   billing_period: string
   description: string
@@ -131,6 +136,8 @@ export interface ChargeBalance {
   paid: string
   outstanding: string
   payment_status: BalanceStatus
+  /** Set on a unit's shared rent bill. Missing before the 23 Dec 2026 database update. */
+  unit_id?: string | null
 }
 
 export interface PaymentBalance {

@@ -1,5 +1,5 @@
 import { Link } from 'react-router'
-import { Building2, CalendarClock, DoorOpen, IdCard, ImageUp, Plus, ShieldCheck, UserCheck, Users, Wallet, Wrench } from 'lucide-react'
+import { Building2, CalendarClock, IndianRupee, DoorOpen, IdCard, ImageUp, Plus, ShieldCheck, UserCheck, Users, Wallet, Wrench } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useAuth } from '../../auth/AuthProvider'
 import { useAsync } from '../../lib/useAsync'
@@ -11,6 +11,7 @@ import { addMonths, formatPeriod, monthStart } from '../../lib/money'
 import { countPendingTenantLogins, listLandlordAccounts } from '../../services/access'
 import { countPendingProofs } from '../../services/proofs'
 import { countDocumentsToCheck } from '../../services/documents'
+import { listUnitsNeedingRent } from '../../services/units'
 import { formatMoney, todayISO } from '../../lib/format'
 import { Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
 
@@ -40,11 +41,11 @@ export default function Overview() {
   const { profile } = useAuth()
   const period = monthStart(todayISO())
   const { data, error, loading, reload } = useAsync(async () => {
-    const [overview, money, attention, proofs, logins, landlords, documents] = await Promise.all([
+    const [overview, money, attention, proofs, logins, landlords, documents, rentUnits] = await Promise.all([
       getLandlordOverview(), getMonthSummary(period), getAttentionSummary(), countPendingProofs(), countPendingTenantLogins(),
-      profile?.is_app_owner ? listLandlordAccounts() : Promise.resolve([]), countDocumentsToCheck(),
+      profile?.is_app_owner ? listLandlordAccounts() : Promise.resolve([]), countDocumentsToCheck(), listUnitsNeedingRent(),
     ])
-    return { ...overview, money, attention, approvals: { proofs, logins, documents, landlords: landlords.filter((l) => l.access_status === 'pending').length } }
+    return { ...overview, money, attention, rentUnits, approvals: { proofs, logins, documents, landlords: landlords.filter((l) => l.access_status === 'pending').length } }
   }, [period, profile?.is_app_owner])
 
   return (
@@ -52,8 +53,12 @@ export default function Overview() {
       <PageHeader title={`Hello${profile?.full_name ? `, ${profile.full_name.split(' ')[0]}` : ''}`} description="Your rentals at a glance." />
       {loading && <Spinner />}
       {error && <ErrorBanner message={error} onRetry={reload} />}
-      {data && (data.approvals.proofs > 0 || data.approvals.logins > 0 || data.approvals.landlords > 0 || data.approvals.documents > 0) && (
+      {data && (data.approvals.proofs > 0 || data.approvals.logins > 0 || data.approvals.landlords > 0 || data.approvals.documents > 0 || data.rentUnits.length > 0) && (
         <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {data.rentUnits.map((u) => (
+            <ActionCard key={u.id} to={`/app/units/${u.id}`} icon={<IndianRupee className="size-5 text-amber-700" />} action="Confirm"
+              text={`Confirm the total rent for ${u.label} (${u.active_occupants} tenants)`} />
+          ))}
           {data.approvals.proofs > 0 && (
             <ActionCard to="/app/payments?tab=proofs" icon={<ImageUp className="size-5 text-amber-700" />} action="Check"
               text={`${data.approvals.proofs} payment ${data.approvals.proofs === 1 ? 'proof' : 'proofs'} to check`} />

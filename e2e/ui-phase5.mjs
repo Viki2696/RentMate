@@ -6,6 +6,12 @@ import AxeBuilder from '@axe-core/playwright'
 import assert from 'node:assert/strict'
 import fs from 'node:fs'
 
+// Rent belongs to the unit (23 Dec 2026): the form asks for it only for a unit's first tenant.
+async function fillRent(page, value) {
+  const field = page.getByLabel('Monthly rent for the whole unit (₹)')
+  if (await field.count()) await field.fill(value)
+}
+
 const base = process.env.BASE_URL ?? 'http://localhost:5173'
 const prod = process.env.PROD_URL ?? 'http://localhost:4173'
 const shots = process.env.SHOTS ?? '/tmp/shots'
@@ -56,11 +62,13 @@ await L.goto(`${base}/app/properties?new=1`)
 await L.getByLabel('Property name').fill('Green Villa')
 await L.getByRole('button', { name: 'Add property' }).last().click()
 await L.getByRole('heading', { name: 'Green Villa' }).waitFor()
-await L.getByRole('button', { name: 'Add unit' }).first().click()
-await L.getByLabel('Unit / room label').fill('Room 1')
-await L.getByLabel('Max occupants').fill('2')
-await L.getByRole('dialog').getByRole('button', { name: 'Add unit' }).click()
-await L.getByRole('link', { name: /Room 1/ }).waitFor()
+for (const room of ['Room 1', 'Room 2']) { // one tenant each: per-tenant bills (shared rooms: ui-unit-rent.mjs)
+  await L.getByRole('button', { name: 'Add unit' }).first().click()
+  await L.getByLabel('Unit / room label').fill(room)
+  await L.getByLabel('Max occupants').fill('1')
+  await L.getByRole('dialog').getByRole('button', { name: 'Add unit' }).click()
+  await L.getByRole('link', { name: new RegExp(room) }).waitFor()
+}
 const tenants = [['Asha Menon', '9000000011'], ['Bala Iyer', '9000000012']]
 for (const [name, phone] of tenants) {
   await L.goto(`${base}/app/tenants?new=1`)
@@ -71,7 +79,7 @@ for (const [name, phone] of tenants) {
   await L.getByRole('button', { name: 'Assign unit' }).click()
   await L.getByLabel('Unit', { exact: true }).selectOption({ index: 1 })
   await L.getByLabel('Move-in date').fill(monthStart)
-  await L.getByLabel("This tenant's monthly rent (₹)").fill('4000')
+  await fillRent(L, '4000')
   await L.getByLabel('Rent due day of month').fill('1')
   await L.getByRole('dialog').getByRole('button', { name: 'Assign tenant' }).click()
   await L.getByText('Current tenancy').waitFor()

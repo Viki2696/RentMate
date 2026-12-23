@@ -28,7 +28,7 @@ export async function listUnitOccupancies(unitId: string): Promise<OccupancyWith
 export async function listTenantOccupancies(tenantId?: string): Promise<OccupancyWithUnit[]> {
   let q = supabase
     .from('occupancies')
-    .select(`${OCCUPANCY_COLS}, unit:units(id, label, property_id, property:properties(id, name, address))`)
+    .select(`${OCCUPANCY_COLS}, unit:units(id, label, property_id, unit_rent, rent_due_day, property:properties(id, name, address))`)
     .order('move_in_date', { ascending: false })
   if (tenantId) q = q.eq('tenant_id', tenantId)
   return withNotes('occupancies', unwrap(await q) as unknown as Omit<OccupancyWithUnit, 'notes'>[])

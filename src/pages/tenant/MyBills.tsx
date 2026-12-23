@@ -15,7 +15,7 @@ import { BalanceBadge } from '../../components/forms/BillingForms'
 /** Tenant: own bills and meter readings. RLS returns only this tenant's rows. */
 export default function MyBills() {
   const { data, error, loading, reload } = useAsync(async () => {
-    const [charges, meters, me] = await Promise.all([listCharges(), listMyMeterReadings(), getMyTenantProfile()])
+    const [charges, meters, me] = await Promise.all([listCharges({ sharers: false }), listMyMeterReadings(), getMyTenantProfile()])
     return { charges, meters, me }
   }, [])
   const [proofFor, setProofFor] = useState<string | null>(null)
@@ -55,7 +55,7 @@ export default function MyBills() {
             <tbody className="divide-y divide-slate-100">
               {charges.map((c) => (
                 <tr key={c.charge_id}>
-                  <td className="px-3 py-2">{c.description || `${CHARGE_LABEL[c.charge_type]} ${formatPeriod(c.billing_period)}`}<span className="block text-xs text-slate-500 sm:hidden">Due {formatDate(c.due_date)}</span>{Number(c.credited) > 0 && <span className="block text-xs text-slate-500">Reduced by {formatMoney(c.credited)}</span>}</td>
+                  <td className="px-3 py-2">{c.description || `${CHARGE_LABEL[c.charge_type]} ${formatPeriod(c.billing_period)}`}<span className="block text-xs text-slate-500 sm:hidden">Due {formatDate(c.due_date)}</span>{c.unit_id && <span className="block text-xs text-slate-500">One bill shared by everyone in {c.unit?.label ?? 'your room'}. Payments by any of you count.</span>}{Number(c.credited) > 0 && <span className="block text-xs text-slate-500">Reduced by {formatMoney(c.credited)}</span>}</td>
                   <td className="hidden whitespace-nowrap px-3 py-2 sm:table-cell">{formatDate(c.due_date)}</td>
                   <td className="px-3 py-2 text-right">{formatMoney(c.amount)}</td>
                   <td className="px-3 py-2 text-right font-medium">{formatMoney(c.outstanding)}</td>

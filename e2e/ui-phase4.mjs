@@ -5,6 +5,12 @@ import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import zlib from 'node:zlib'
 
+// Rent belongs to the unit (23 Dec 2026): the form asks for it only for a unit's first tenant.
+async function fillRent(page, value) {
+  const field = page.getByLabel('Monthly rent for the whole unit (₹)')
+  if (await field.count()) await field.fill(value)
+}
+
 const base = process.env.BASE_URL ?? 'http://localhost:5173'
 const shots = process.env.SHOTS ?? '/tmp/shots'
 const run = Date.now()
@@ -60,7 +66,7 @@ await L.getByRole('heading', { name: 'Asha Menon' }).waitFor()
 await L.getByRole('button', { name: 'Assign unit' }).click()
 await L.getByLabel('Unit', { exact: true }).selectOption({ index: 1 })
 await L.getByLabel('Move-in date').fill(today.slice(0, 8) + '01')
-await L.getByLabel("This tenant's monthly rent (₹)").fill('4000')
+await fillRent(L, '4000')
 await L.getByRole('dialog').getByRole('button', { name: 'Assign tenant' }).click()
 await L.getByText('Current tenancy').waitFor()
 await L.getByRole('button', { name: 'Invite to portal' }).click()

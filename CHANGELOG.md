@@ -1,5 +1,13 @@
 # Changelog / implementation checklist
 
+## Unit-based rent (2026-12-23)
+- [x] Rent belongs to the unit (`units.unit_rent`, `rent_due_day`): asked once when the first tenant moves in; later tenants inherit it (no rent field)
+- [x] One shared rent bill per unit per month (owner's choice), prorated by days anyone lived there; any sharer's payment, proof or deposit reduces it
+- [x] Sharers see the shared bill's total, paid and balance, but only their own payments, proofs and receipts; the landlord sees who paid what
+- [x] Landlord can edit a bill (amount, description, due date, with a reason kept in the history) or delete it (void) from Bills or the tenant's page
+- [x] Existing data: one-tenant units take that tenant's rent; units with several tenants keep separate bills until the landlord confirms the total (Overview card + unit page)
+- [x] Move-out: the last sharer to leave settles the room's unpaid shared bills and gets back rent paid for empty days; earlier leavers do not
+
 ## Landlord can add tenant ID proofs (2026-12-23)
 - [x] Landlord adds a tenant's Aadhaar (last 4 digits + masked photo) and student/employee ID with photos from the tenant's page, also for tenants without a portal login; these count as verified and show "by landlord"
 - [x] Either side can upload a newer one, which replaces the old one (kept for the record); tenant uploads still wait for the landlord's check
