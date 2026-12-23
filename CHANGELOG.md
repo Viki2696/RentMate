@@ -3,7 +3,7 @@
 ## One-go updates (2026-12-17)
 - [x] Every push to main now runs app + database tests, applies new `supabase/migrations` files to the hosted project (`supabase db push`), then publishes the app; a failure stops the later steps
 - [x] The 7 changes applied by hand earlier are recorded as applied (`migration repair`, safe to repeat)
-- [ ] Owner adds the `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` repository secrets (until then the database step is skipped with a warning)
+- [x] Owner adds the `SUPABASE_ACCESS_TOKEN` and `SUPABASE_DB_PASSWORD` repository secrets (until then the database step is skipped with a warning)
 
 ## ID documents and tenant privacy (built 2026-12-17)
 - [x] Tenants add Aadhaar and Student/Employee ID details with front/back photos from their Profile (private `tenant-documents` bucket); a new upload replaces the old one, which is kept for the record
