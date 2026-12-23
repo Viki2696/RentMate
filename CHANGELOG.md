@@ -1,5 +1,10 @@
 # Changelog / implementation checklist
 
+## Invite emails (2026-12-23)
+- [x] Invite button asks for the tenant's email and the app emails the invite (Supabase Auth sends it via the owner's Gmail SMTP); "Get a link instead" keeps the WhatsApp link
+- [x] Tenant opens the email, lands on /welcome, chooses a password; login is "invited" until the email is opened, then "waiting for approval"; landlord approves as before
+- [x] Re-invite (same or corrected email) removes the unopened account and sends a fresh email; an address that already has an account falls back to a link
+
 ## Unit-based rent (2026-12-23)
 - [x] Rent belongs to the unit (`units.unit_rent`, `rent_due_day`): asked once when the first tenant moves in; later tenants inherit it (no rent field)
 - [x] One shared rent bill per unit per month (owner's choice), prorated by days anyone lived there; any sharer's payment, proof or deposit reduces it

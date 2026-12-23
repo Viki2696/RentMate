@@ -114,7 +114,7 @@ await L.getByText('Current tenancy').waitFor()
 await L.getByRole('button', { name: 'Invite to portal' }).click()
 const tenantEmail = `asha-ap-${run}@example.test`
 await L.getByLabel("Tenant's email").fill(tenantEmail)
-await L.getByRole('button', { name: 'Create invite link' }).click()
+await L.getByRole('button', { name: 'Get a link instead' }).click()
 const link = await L.getByLabel('Invitation link').inputValue()
 await L.keyboard.press('Escape')
 

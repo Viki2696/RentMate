@@ -78,3 +78,9 @@ Checked on every test run: RLS enabled on every public table; anon has no table 
 - Aadhaar: the database accepts only 4 digits for `id_number` (constraint), and the app sends only the last 4 digits. Tenants are asked to upload a masked Aadhaar (UIDAI guidance).
 - The `notes` columns of properties, units, tenants and occupancies are not readable by any user (column-level SELECT grants). Landlords read their own notes through `landlord_notes(kind, ids)`, which returns nothing to tenants. Queries must name their columns (see `src/services/columns.ts`); `select *` on these tables is refused.
 - Shared unit rent bills (`charges.unit_id`, no tenant): visible to the owning landlord and to tenants who lived in that unit during the bill's month (`unit_member_in_period`). `charge_balances` is a definer view with the same filter, so sharers see the bill's total paid, while `payments`, `payment_allocations` and `payment_proofs` stay per tenant (a sharer never sees another sharer's payments). Bill edits go through `edit_charge` (landlord only, never below what is paid or credited, old values kept).
+
+## Invite emails (2026-12-23)
+- The landlord's browser calls Auth `signUp` for the tenant's email on a separate, non-persisting client (no landlord session is touched), with a random throwaway password and the invite token in metadata. Supabase emails the confirmation link; nothing secret is in the frontend.
+- `handle_new_user` links the account to the tenant via the invite token with `login_status = 'invited'` while the email is unconfirmed; `set_tenant_login_access` refuses to approve an unopened invite, so a mistyped address can never gain access.
+- A trigger on `auth.users.email_confirmed_at` moves 'invited' to 'pending'. Re-inviting an 'invited' tenant deletes only that tenant's unconfirmed auth user.
+- SMTP credentials (Gmail app password) live only in the Supabase dashboard, never in the repo or chat.

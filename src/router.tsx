@@ -47,6 +47,7 @@ export const router = createBrowserRouter([
     ],
   },
   { path: '/reset-password', element: <ResetPassword /> },
+  { path: '/welcome', element: <ResetPassword welcome /> },
   {
     path: '/app',
     element: <RequireRole role="landlord" />,

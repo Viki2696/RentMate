@@ -107,6 +107,7 @@ export default function Tenants() {
                     {t.login_status === 'rejected' && <Badge tone="red">Login blocked</Badge>}
                   </div>
                   {t.login_status === 'pending' && <Badge tone="amber">Login waiting</Badge>}
+                  {t.login_status === 'invited' && <Badge>Invite sent</Badge>}
                   {t.docsToCheck && <Badge tone="amber">ID to check</Badge>}
                   <ChevronRight className="size-4 text-slate-400" />
                 </Link>

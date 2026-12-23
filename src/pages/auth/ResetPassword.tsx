@@ -15,8 +15,8 @@ const schema = z
   .refine((v) => v.password === v.confirm, { message: 'Passwords do not match', path: ['confirm'] })
 type Values = z.infer<typeof schema>
 
-/** Reached from the reset email; supabase-js turns the link into a temporary session. */
-export default function ResetPassword() {
+/** Reached from the reset email (or, with `welcome`, the tenant invite email); supabase-js turns the link into a session. */
+export default function ResetPassword({ welcome = false }: { welcome?: boolean }) {
   const { session, loading } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
@@ -31,10 +31,15 @@ export default function ResetPassword() {
 
   if (loading) return <Spinner />
   if (!session)
-    return <AuthCard title="Link expired" subtitle="This reset link is invalid or has expired. Request a new one from the sign-in page." >{null}</AuthCard>
+    return welcome
+      ? <AuthCard title="Link expired" subtitle="This invitation link is invalid or has expired. Ask your landlord to send a new invite." >{null}</AuthCard>
+      : <AuthCard title="Link expired" subtitle="This reset link is invalid or has expired. Request a new one from the sign-in page." >{null}</AuthCard>
 
   return (
-    <AuthCard title="Choose a new password">
+    <AuthCard
+      title={welcome ? 'Welcome to RentMate' : 'Choose a new password'}
+      subtitle={welcome ? `Your email ${session.user.email ?? ''} is confirmed. Choose a password for your tenant account. You will use it to sign in. Your landlord then approves your login.` : undefined}
+    >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <ErrorBanner message={error} />}
         <Field label="New password" htmlFor="password" error={formState.errors.password?.message}>

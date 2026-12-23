@@ -7,7 +7,7 @@ import { formatDate, formatDateTime, formatMoney, ordinal } from '../../lib/form
 import type { OccupancyWithUnit } from '../../lib/types'
 import { setTenantLoginAccess } from '../../services/access'
 import { TenantDocumentsReview } from '../../components/TenantDocuments'
-import { createInvitation, getTenant, listInvitations, revokeInvitation, updateTenant } from '../../services/tenants'
+import { createInvitation, getTenant, listInvitations, revokeInvitation, sendInviteEmail, updateTenant } from '../../services/tenants'
 import { listTenantOccupancies } from '../../services/occupancies'
 import { listSettlements } from '../../services/settlement'
 import { Badge, Button, Card, DetailList, ErrorBanner, Field, Input, Modal, PageHeader, Spinner, StatusBadge } from '../../components/ui'
@@ -60,17 +60,19 @@ export default function TenantDetail() {
             <StatusBadge status={tenant.status} />
             {tenant.auth_user_id
               ? tenant.login_status === 'approved' ? <Badge tone="blue">Portal active</Badge>
-                : tenant.login_status === 'rejected' ? <Badge tone="red">Login blocked</Badge> : <Badge tone="amber">Login waiting for approval</Badge>
+                : tenant.login_status === 'rejected' ? <Badge tone="red">Login blocked</Badge>
+                : tenant.login_status === 'invited' ? <Badge tone="amber">Invite email sent, not opened yet</Badge>
+                : <Badge tone="amber">Login waiting for approval</Badge>
               : pending ? <Badge tone="amber">Invite pending</Badge> : <Badge>No portal login</Badge>}
           </span>
         }
         actions={
           <>
             <Button variant="secondary" onClick={() => setModal('edit')}><Pencil className="size-4" /> Edit</Button>
-            {tenant.auth_user_id && tenant.login_status !== 'approved' && <Button onClick={() => run(() => setTenantLoginAccess(tenant.id, 'approved'))}><UserCheck className="size-4" /> Approve login</Button>}
+            {tenant.auth_user_id && tenant.login_status !== 'approved' && tenant.login_status !== 'invited' && <Button onClick={() => run(() => setTenantLoginAccess(tenant.id, 'approved'))}><UserCheck className="size-4" /> Approve login</Button>}
             {tenant.auth_user_id && tenant.login_status === 'pending' && <Button variant="secondary" onClick={() => run(() => setTenantLoginAccess(tenant.id, 'rejected'))}><UserX className="size-4" /> Reject login</Button>}
             {tenant.auth_user_id && tenant.login_status === 'approved' && <Button variant="secondary" onClick={() => run(() => setTenantLoginAccess(tenant.id, 'rejected'))}><UserX className="size-4" /> Block login</Button>}
-            {!tenant.auth_user_id && tenant.status === 'active' && <Button variant="secondary" onClick={() => setModal('invite')}><Mail className="size-4" /> {pending ? 'Re-invite' : 'Invite to portal'}</Button>}
+            {(!tenant.auth_user_id || tenant.login_status === 'invited') && tenant.status === 'active' && <Button variant="secondary" onClick={() => setModal('invite')}><Mail className="size-4" /> {pending || tenant.login_status === 'invited' ? 'Re-invite' : 'Invite to portal'}</Button>}
             <Button variant="secondary" onClick={() => run(() => updateTenant(tenant.id, { status: tenant.status === 'active' ? 'archived' : 'active' }))}>
               {tenant.status === 'active' ? <><Archive className="size-4" /> Archive</> : <><ArchiveRestore className="size-4" /> Restore</>}
             </Button>
@@ -187,17 +189,28 @@ export default function TenantDetail() {
   )
 }
 
-/** Generates a one-time link the landlord shares by WhatsApp, SMS or email. */
+/** Emails the invitation (or, as a fallback, makes a one-time link to share by WhatsApp or SMS). */
 function InviteDialog({ tenantId, defaultEmail }: { tenantId: string; defaultEmail: string }) {
   const [email, setEmail] = useState(defaultEmail)
   const [link, setLink] = useState<string | null>(null)
+  const [emailed, setEmailed] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
+  const [busy, setBusy] = useState<'email' | 'link' | null>(null)
   const [copied, setCopied] = useState(false)
+
+  if (emailed)
+    return (
+      <div className="space-y-3 text-sm" role="status">
+        <p className="rounded-lg bg-emerald-50 p-3 text-emerald-800">Invite email sent to <strong>{emailed}</strong>.</p>
+        <p>Ask the tenant to open the email (check Spam too) and tap the link. They choose a password, then you approve their login here.</p>
+      </div>
+    )
 
   if (link)
     return (
       <div className="space-y-3 text-sm">
+        {notice && <p className="rounded-lg bg-amber-50 p-3 text-amber-900">{notice}</p>}
         <p>Share this link with the tenant. It works once, only for <strong>{email}</strong>, and expires in 7 days. It will not be shown again.</p>
         <div className="flex gap-2">
           <Input readOnly value={link} aria-label="Invitation link" onFocus={(e) => e.target.select()} />
@@ -215,30 +228,46 @@ function InviteDialog({ tenantId, defaultEmail }: { tenantId: string; defaultEma
       </div>
     )
 
+  async function makeLink() {
+    const res = await createInvitation(tenantId, email)
+    setLink(res.link)
+  }
+
   return (
     <form
       className="space-y-4"
       onSubmit={async (e) => {
         e.preventDefault()
         setError(null)
-        setBusy(true)
+        setBusy('email')
         try {
-          const res = await createInvitation(tenantId, email)
-          setLink(res.link)
+          const sent = await sendInviteEmail(tenantId, email)
+          if (sent) setEmailed(email.trim().toLowerCase())
+          else setError('Email confirmation is switched off in Supabase, so no email was sent. The tenant can sign in with the email address; approve their login when it appears.')
         } catch (err) {
-          setError(friendlyError(err))
+          // Email could not be sent (e.g. email sending not set up yet): fall back to a link to share.
+          try {
+            setNotice(`The email could not be sent (${friendlyError(err)}). Share this link instead.`)
+            await makeLink()
+          } catch (err2) {
+            setError(friendlyError(err2))
+          }
         } finally {
-          setBusy(false)
+          setBusy(null)
         }
       }}
     >
       {error && <ErrorBanner message={error} />}
-      <p className="text-sm text-slate-600">The tenant will see only their own rental, bills and requests. Any earlier pending invite is cancelled.</p>
+      <p className="text-sm text-slate-600">The app emails the tenant an invitation link. They see only their own rental, bills and requests. Any earlier invite is cancelled.</p>
       <Field label="Tenant's email" htmlFor="inv-email">
         <Input id="inv-email" type="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
       </Field>
-      <div className="flex justify-end">
-        <Button type="submit" loading={busy}>Create invite link</Button>
+      <div className="flex flex-wrap justify-end gap-2">
+        <Button type="button" variant="secondary" loading={busy === 'link'} disabled={!!busy} onClick={async () => {
+          setError(null); setBusy('link')
+          try { await makeLink() } catch (err) { setError(friendlyError(err)) } finally { setBusy(null) }
+        }}>Get a link instead</Button>
+        <Button type="submit" loading={busy === 'email'} disabled={!!busy}><Mail className="size-4" /> Send invite email</Button>
       </div>
     </form>
   )

@@ -96,7 +96,7 @@ await L.getByRole('link', { name: 'Asha Menon' }).first().click()
 await L.getByRole('button', { name: 'Invite to portal' }).click()
 const ashaEmail = `asha-${run}@example.test`
 await L.getByLabel("Tenant's email").fill(ashaEmail)
-await L.getByRole('button', { name: 'Create invite link' }).click()
+await L.getByRole('button', { name: 'Get a link instead' }).click()
 const link = await L.getByLabel('Invitation link').inputValue()
 assert.match(link, /accept-invite\?token=/)
 await L.screenshot({ path: `${shots}/04-invite-link.png` })

@@ -17,7 +17,8 @@ export interface Profile {
   tenant_login_status?: AccessStatus | null
 }
 
-export type AccessStatus = 'pending' | 'approved' | 'rejected'
+/** 'invited' (tenants only): invite email sent, not opened yet. */
+export type AccessStatus = 'invited' | 'pending' | 'approved' | 'rejected'
 
 export type ProofStatus = 'pending' | 'verified' | 'rejected'
 export interface PaymentProof {

@@ -1,4 +1,6 @@
+import { createClient } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
+import { env } from '../lib/env'
 import { appUrl } from '../lib/appUrl'
 import { unwrap } from '../lib/errors'
 import type { RecordStatus, Tenant, TenantInvitation } from '../lib/types'
@@ -46,4 +48,30 @@ export async function createInvitation(tenantId: string, email: string): Promise
 
 export async function revokeInvitation(invitationId: string) {
   unwrap(await supabase.rpc('revoke_tenant_invitation', { p_invitation_id: invitationId }))
+}
+
+/**
+ * Emails the invitation to the tenant. Supabase Auth creates the tenant's account (linked to this
+ * tenant by the one-time token, waiting for the landlord's approval) and sends its confirmation email
+ * through the app's email sender (the owner's SMTP account). The tenant opens it, lands on the app
+ * signed in and chooses a password. A separate client is used so the landlord stays signed in.
+ * Returns false when Supabase did not need to send an email (confirmations switched off).
+ */
+export async function sendInviteEmail(tenantId: string, email: string): Promise<boolean> {
+  const rows = unwrap(await supabase.rpc('create_tenant_invitation', { p_tenant_id: tenantId, p_email: email })) as { token: string }[]
+  const mailer = createClient(env.supabaseUrl!, env.supabaseAnonKey!, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false, flowType: 'implicit', storageKey: 'rentmate-invite-mailer' },
+  })
+  const bytes = crypto.getRandomValues(new Uint8Array(24))
+  const throwaway = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('') + 'Aa1!' // replaced by the tenant
+  const { data, error } = await mailer.auth.signUp({
+    email: email.trim().toLowerCase(),
+    password: throwaway,
+    options: { data: { invite_token: rows[0].token }, emailRedirectTo: appUrl('/welcome') },
+  })
+  if (error) throw error
+  // Supabase answers without sending anything when the address already has an account.
+  if (data.user && data.user.identities?.length === 0)
+    throw new Error('This email already has a RentMate account')
+  return !data.session
 }

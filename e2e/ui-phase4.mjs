@@ -71,7 +71,7 @@ await L.getByRole('dialog').getByRole('button', { name: 'Assign tenant' }).click
 await L.getByText('Current tenancy').waitFor()
 await L.getByRole('button', { name: 'Invite to portal' }).click()
 await L.getByLabel("Tenant's email").fill(`asha4-${run}@example.test`)
-await L.getByRole('button', { name: 'Create invite link' }).click()
+await L.getByRole('button', { name: 'Get a link instead' }).click()
 const link = await L.getByLabel('Invitation link').inputValue()
 await L.keyboard.press('Escape')
 
