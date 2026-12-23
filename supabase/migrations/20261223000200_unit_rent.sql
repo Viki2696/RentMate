@@ -553,34 +553,121 @@ as $$
   where c.id = p_charge_id and o.id = p_occupancy_id;
 $$;
 
-do $$
+-- Same functions as Phase 3, with the two changes above (settles_with / rent_expected).
+create or replace function public.settlement_preview(p_occupancy_id uuid)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
 declare
-  v_src text;
-  v_new text;
+  v_occ public.occupancies%rowtype;
+  v_dep record;
+  v_dues jsonb;
+  v_ded jsonb;
+  v_d numeric;
+  v_x numeric;
+  v_net numeric;
+  v_over jsonb;
+  v_o numeric;
 begin
-  v_src := pg_get_functiondef('public.settlement_preview(uuid)'::regprocedure);
-  v_new := replace(v_src,
-    'where b.occupancy_id = v_occ.id and b.status = ''posted'' and b.outstanding > 0;',
-    'where public.settles_with(b.charge_id, v_occ.id) and b.status = ''posted'' and b.outstanding > 0;');
-  v_new := replace(v_new,
-    '- (select pr.amount from public.prorated_rent(v_occ.agreed_rent, v_occ.move_in_date,
-                                                            v_occ.move_out_date, b.billing_period) pr))::numeric(12, 2) as excess',
-    '- public.rent_expected(b.charge_id, v_occ.id))::numeric(12, 2) as excess');
-  v_new := replace(v_new,
-    'and b.occupancy_id = v_occ.id and b.charge_type = ''rent'' and b.status = ''posted''',
-    'and public.settles_with(b.charge_id, v_occ.id) and b.charge_type = ''rent'' and b.status = ''posted''');
-  if (length(v_new) - length(replace(v_new, 'public.settles_with(b.charge_id, v_occ.id)', ''))) / length('public.settles_with(b.charge_id, v_occ.id)') <> 2
-     or position('public.rent_expected' in v_new) = 0 then
-    raise exception 'settlement_preview was not updated as expected';
+  select * into v_occ from public.occupancies o
+   where o.id = p_occupancy_id
+     and ((o.owner_id = auth.uid() and public.is_landlord()) or o.tenant_id = public.my_tenant_id());
+  if not found then
+    raise exception 'Tenancy not found' using errcode = 'P0002';
   end if;
-  execute v_new;
 
-  v_src := pg_get_functiondef('public.allocate_payment_internal(uuid, uuid)'::regprocedure);
-  v_new := replace(v_src, 'where b.occupancy_id = p_occupancy_id and', 'where public.settles_with(b.charge_id, p_occupancy_id) and');
-  if v_new = v_src then
-    raise exception 'allocate_payment_internal was not updated';
-  end if;
-  execute v_new;
+  select * into v_dep from public.deposit_balances b where b.occupancy_id = v_occ.id;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'charge_id', b.charge_id, 'description', b.description, 'charge_type', b.charge_type,
+           'billing_period', b.billing_period, 'due_date', b.due_date, 'outstanding', b.outstanding)
+           order by b.due_date, b.charge_type), '[]'::jsonb),
+         coalesce(sum(b.outstanding), 0)
+    into v_dues, v_d
+    from public.charge_balances b
+   where public.settles_with(b.charge_id, v_occ.id) and b.status = 'posted' and b.outstanding > 0;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'id', d.id, 'category', d.category, 'amount', d.amount, 'reason', d.reason, 'evidence_note', d.evidence_note)
+           order by d.created_at), '[]'::jsonb),
+         coalesce(sum(d.amount), 0)
+    into v_ded, v_x
+    from public.settlement_deductions d
+   where d.occupancy_id = v_occ.id and d.status in ('proposed', 'approved');
+
+  -- Rent bills for the move-out month (or later) that were paid beyond the days stayed.
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'charge_id', x.charge_id, 'description', x.description, 'billing_period', x.billing_period,
+           'amount', x.excess) order by x.billing_period), '[]'::jsonb),
+         coalesce(sum(x.excess), 0)
+    into v_over, v_o
+    from (
+      select b.charge_id, b.description, b.billing_period,
+             (b.amount - b.credited
+              - public.rent_expected(b.charge_id, v_occ.id))::numeric(12, 2) as excess
+        from public.charge_balances b
+       where v_occ.status = 'vacated' and v_occ.move_out_date is not null
+         and public.settles_with(b.charge_id, v_occ.id) and b.charge_type = 'rent' and b.status = 'posted'
+         and b.billing_period >= public.month_start(v_occ.move_out_date)
+    ) x
+   where x.excess > 0;
+
+  v_net := v_dep.held + v_o - v_d - v_x;
+  return jsonb_build_object(
+    'occupancy_id', v_occ.id,
+    'tenant_id', v_occ.tenant_id,
+    'move_in_date', v_occ.move_in_date,
+    'move_out_date', v_occ.move_out_date,
+    'status', v_occ.status,
+    'deposit_agreed', v_occ.deposit_agreed,
+    'deposit_received', v_dep.received,
+    'deposit_held', v_dep.held,
+    'rent_overpaid', v_over,
+    'rent_overpaid_total', v_o,
+    'advance_unallocated', coalesce((select sum(p.unallocated) from public.payment_balances p
+                                      where p.payer_tenant_id = v_occ.tenant_id and p.owner_id = v_occ.owner_id
+                                        and p.status = 'recorded'), 0),
+    'unpaid_charges', v_dues,
+    'unpaid_total', v_d,
+    'deductions', v_ded,
+    'deductions_total', v_x,
+    'net', v_net,
+    'refund_due', greatest(v_net, 0),
+    'tenant_payable', greatest(-v_net, 0),
+    'open_meters', (select count(*) from public.meters m where m.occupancy_id = v_occ.id and m.active_to is null),
+    'settled', exists (select 1 from public.settlements s where s.occupancy_id = v_occ.id)
+  );
+end;
+$$;
+
+create or replace function public.allocate_payment_internal(p_payment_id uuid, p_occupancy_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  v_pay public.payments%rowtype;
+  v_left numeric;
+  v record;
+  v_amount numeric;
+begin
+  select * into v_pay from public.payments p where p.id = p_payment_id for update;
+  v_left := v_pay.amount;
+  for v in
+    select b.charge_id, b.outstanding from public.charge_balances b
+     where public.settles_with(b.charge_id, p_occupancy_id) and b.status = 'posted' and b.outstanding > 0
+     order by b.due_date, b.billing_period, b.charge_type
+  loop
+    exit when v_left <= 0;
+    v_amount := least(v_left, v.outstanding);
+    insert into public.payment_allocations (owner_id, payment_id, charge_id, tenant_id, allocated_amount, created_by)
+    values (v_pay.owner_id, p_payment_id, v.charge_id, v_pay.payer_tenant_id, v_amount, v_pay.received_by);
+    v_left := v_left - v_amount;
+  end loop;
 end;
 $$;
 revoke execute on function public.settles_with(uuid, uuid), public.rent_expected(uuid, uuid) from public, anon, authenticated;
