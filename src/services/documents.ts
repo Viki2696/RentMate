@@ -23,6 +23,8 @@ export interface TenantDocument {
   review_note: string
   reviewed_at: string | null
   created_at: string
+  /** Missing before the 2026-12-23 database update. */
+  added_by_landlord?: boolean
 }
 
 /** Current documents (not replaced) of one tenant; RLS limits this to the tenant or their landlord. */
@@ -62,18 +64,23 @@ export function aadhaarLast4(input: string): string | null {
   return null
 }
 
+/** Saves a document. `byLandlord` = the landlord adds it for their tenant (it counts as checked). */
 export async function submitDocument(input: {
   tenantId: string; type: DocType; idNumber: string; nameOnCard: string; organisation: string
-  validUntil: string | null; front: File; back: File | null
+  validUntil: string | null; front: File; back: File | null; byLandlord?: boolean
 }): Promise<string> {
   const number = input.type === 'aadhaar' ? aadhaarLast4(input.idNumber) : input.idNumber.trim()
   if (!number) throw new Error('Enter the 12-digit Aadhaar number or its last 4 digits')
   const front = await upload(input.tenantId, input.front)
   const back = input.back ? await upload(input.tenantId, input.back) : null
-  return unwrap(await supabase.rpc('submit_tenant_document', {
+  const args = {
     p_doc_type: input.type, p_id_number: number, p_name_on_card: input.nameOnCard, p_organisation: input.organisation,
     p_valid_until: input.validUntil, p_front_path: front, p_back_path: back,
-  })) as string
+  }
+  if (input.byLandlord) {
+    return unwrap(await supabase.rpc('landlord_submit_tenant_document', { p_tenant_id: input.tenantId, ...args })) as string
+  }
+  return unwrap(await supabase.rpc('submit_tenant_document', args)) as string
 }
 
 export async function reviewDocument(id: string, status: 'verified' | 'rejected', note = '') {

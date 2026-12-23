@@ -150,7 +150,7 @@ export default function TenantDetail() {
         </Card>
       )}
 
-      {tenant.auth_user_id && <TenantDocumentsReview tenantId={tenant.id} />}
+      <TenantDocumentsReview tenantId={tenant.id} />
 
       {invitations.length > 0 && (
         <>

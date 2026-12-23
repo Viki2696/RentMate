@@ -32,7 +32,7 @@ function DocCard({ doc, urls, children }: { doc: TenantDocument; urls: Map<strin
         <dt className="text-slate-500">Name on card</dt><dd>{doc.name_on_card}</dd>
         {doc.organisation && <><dt className="text-slate-500">{doc.doc_type === 'student_id' ? 'College' : 'Company'}</dt><dd>{doc.organisation}</dd></>}
         {doc.valid_until && <><dt className="text-slate-500">Valid until</dt><dd>{formatDate(doc.valid_until)}</dd></>}
-        <dt className="text-slate-500">Added</dt><dd>{formatDateTime(doc.created_at)}</dd>
+        <dt className="text-slate-500">Added</dt><dd>{formatDateTime(doc.created_at)}{doc.added_by_landlord ? ' by landlord' : ''}</dd>
       </dl>
       {doc.status === 'rejected' && doc.review_note && <p className="mt-2 text-sm text-red-700">Landlord's note: {doc.review_note}</p>}
       <div className="mt-2 flex gap-2">
@@ -89,7 +89,9 @@ export function MyDocuments({ tenantId }: { tenantId: string }) {
   )
 }
 
-function DocumentForm({ tenantId, type: initialType, onDone, onCancel }: { tenantId: string; type: DocType; onDone: () => void; onCancel: () => void }) {
+function DocumentForm({ tenantId, type: initialType, byLandlord = false, onDone, onCancel }: {
+  tenantId: string; type: DocType; byLandlord?: boolean; onDone: () => void; onCancel: () => void
+}) {
   const [type, setType] = useState<DocType>(initialType)
   const [idNumber, setIdNumber] = useState('')
   const [name, setName] = useState('')
@@ -109,7 +111,7 @@ function DocumentForm({ tenantId, type: initialType, onDone, onCancel }: { tenan
       if (!front) return setError('Add a photo of the front of the card.')
       setSaving(true)
       try {
-        await submitDocument({ tenantId, type, idNumber, nameOnCard: name, organisation: org, validUntil: validUntil || null, front, back })
+        await submitDocument({ tenantId, type, idNumber, nameOnCard: name, organisation: org, validUntil: validUntil || null, front, back, byLandlord })
         onDone()
       } catch (err) {
         setError(friendlyError(err))
@@ -148,6 +150,7 @@ function DocumentForm({ tenantId, type: initialType, onDone, onCancel }: { tenan
           Please upload a <strong>masked Aadhaar</strong> (first 8 digits hidden). You can download one from the official UIDAI website or mAadhaar app, or cover the first 8 digits before taking the photo.
         </p>
       )}
+      {byLandlord && <p className="text-xs text-slate-600">Documents you add are marked as verified. The tenant can see them and can upload a newer one.</p>}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="secondary" onClick={onCancel}>Cancel</Button>
         <Button type="submit" loading={saving}>Save</Button>
@@ -158,6 +161,7 @@ function DocumentForm({ tenantId, type: initialType, onDone, onCancel }: { tenan
 
 // ------------------------------------------------------------------ landlord
 export function TenantDocumentsReview({ tenantId }: { tenantId: string }) {
+  const [adding, setAdding] = useState<DocType | null>(null)
   const [rejecting, setRejecting] = useState<TenantDocument | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
@@ -171,7 +175,7 @@ export function TenantDocumentsReview({ tenantId }: { tenantId: string }) {
       {actionError && <ErrorBanner message={actionError} />}
       {loading && <Spinner />}
       {error && <ErrorBanner message={error} onRetry={reload} />}
-      {data && data.docs.length === 0 && <p className="text-sm text-slate-500">The tenant has not added any ID documents yet. They add them from their Profile.</p>}
+      {data && data.docs.length === 0 && <p className="text-sm text-slate-500">No ID documents yet. The tenant can add them from their Profile, or you can add them here.</p>}
       {data && data.docs.length > 0 && (
         <div className="grid gap-3 md:grid-cols-2">
           {data.docs.map((d) => (
@@ -185,10 +189,25 @@ export function TenantDocumentsReview({ tenantId }: { tenantId: string }) {
                   {d.status === 'pending' && <Button variant="secondary" onClick={() => setRejecting(d)}>Ask to upload again</Button>}
                 </div>
               )}
+              <button type="button" className="mt-2 text-sm text-brand-700 underline" onClick={() => setAdding(d.doc_type)}>Upload a new one</button>
             </DocCard>
           ))}
         </div>
       )}
+      {data && (
+        <div className="mt-3 flex flex-wrap gap-2">
+          {!data.docs.some((d) => d.doc_type === 'aadhaar') && <Button variant="secondary" onClick={() => setAdding('aadhaar')}><Plus className="size-4" /> Add Aadhaar</Button>}
+          {!data.docs.some((d) => d.doc_type === 'student_id' || d.doc_type === 'employee_id') && (
+            <>
+              <Button variant="secondary" onClick={() => setAdding('student_id')}><Plus className="size-4" /> Add student ID</Button>
+              <Button variant="secondary" onClick={() => setAdding('employee_id')}><Plus className="size-4" /> Add employee ID</Button>
+            </>
+          )}
+        </div>
+      )}
+      <Modal open={adding !== null} onClose={() => setAdding(null)} title={adding ? `Add ${DOC_LABEL[adding]}` : ''}>
+        {adding && <DocumentForm tenantId={tenantId} type={adding} byLandlord onCancel={() => setAdding(null)} onDone={() => { setAdding(null); void reload() }} />}
+      </Modal>
       <Modal open={!!rejecting} onClose={() => setRejecting(null)} title="Ask the tenant to upload again">
         {rejecting && <RejectDocForm doc={rejecting} onCancel={() => setRejecting(null)} onDone={() => { setRejecting(null); void reload() }} />}
       </Modal>

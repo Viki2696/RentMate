@@ -1,5 +1,10 @@
 # Changelog / implementation checklist
 
+## Landlord can add tenant ID proofs (2026-12-23)
+- [x] Landlord adds a tenant's Aadhaar (last 4 digits + masked photo) and student/employee ID with photos from the tenant's page, also for tenants without a portal login; these count as verified and show "by landlord"
+- [x] Either side can upload a newer one, which replaces the old one (kept for the record); tenant uploads still wait for the landlord's check
+- [x] Landlords can upload only into their own tenants' photo folders (`landlord_owns_tenant`); shipped automatically with migration `20261223000100`
+
 ## One-go updates (2026-12-17)
 - [x] Every push to main now runs app + database tests, applies new `supabase/migrations` files to the hosted project (`supabase db push`), then publishes the app; a failure stops the later steps
 - [x] The 7 changes applied by hand earlier are recorded as applied (`migration repair`, safe to repeat)
