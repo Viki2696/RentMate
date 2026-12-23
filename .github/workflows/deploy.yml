@@ -71,7 +71,7 @@ jobs:
       - name: Check secrets
         id: secrets
         run: |
-          if [ -n "$SUPABASE_ACCESS_TOKEN" ] && [ -n "$SUPABASE_DB_PASSWORD" ]; then
+          if [ -n "$SUPABASE_DB_PASSWORD" ]; then
             echo "ready=true" >> "$GITHUB_OUTPUT"
           else
             echo "::warning::Supabase secrets are not set, so database changes were NOT applied automatically."
@@ -81,20 +81,33 @@ jobs:
         if: steps.secrets.outputs.ready == 'true'
         with:
           version: 3.6.0
-      - name: Link the hosted project
+      # GitHub's machines can't reach the database's direct (IPv6-only) address, so we use
+      # Supabase's IPv4 connection pooler. Its address depends on the project's region: find it.
+      - name: Find the database connection
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase link --project-ref "$SUPABASE_PROJECT_ID"
+        run: |
+          PW=$(python3 -c 'import os,urllib.parse;print(urllib.parse.quote(os.environ["SUPABASE_DB_PASSWORD"],safe=""))')
+          for r in ap-south-1 ap-southeast-1 ap-southeast-2 ap-northeast-1 ap-northeast-2 us-east-1 us-east-2 us-west-1 us-west-2 ca-central-1 eu-west-1 eu-west-2 eu-west-3 eu-central-1 eu-central-2 eu-north-1 sa-east-1; do
+            for c in aws-0 aws-1; do
+              URL="postgresql://postgres.${SUPABASE_PROJECT_ID}:${PW}@${c}-${r}.pooler.supabase.com:5432/postgres?connect_timeout=8"
+              OUT=$(psql "$URL" -XAtc 'select 1' 2>&1) && {
+                echo "::add-mask::$URL"; echo "DB_URL=$URL" >> "$GITHUB_ENV"; echo "Connected through ${c}-${r}"; exit 0; }
+              case "$OUT" in *"password authentication failed"*)
+                echo "::error::The database password is wrong. Update the SUPABASE_DB_PASSWORD secret."; exit 1;; esac
+            done
+          done
+          echo "::error::Could not reach the database through any Supabase pooler region."; exit 1
       # These database changes were applied by hand (SQL guides) before automation existed.
       # Marking them as applied is safe to repeat and never re-runs them.
       - name: Record the changes that were applied by hand
         if: steps.secrets.outputs.ready == 'true'
         run: >-
-          supabase migration repair --remote --password "$SUPABASE_DB_PASSWORD" --status applied
+          supabase migration repair --remote="$DB_URL" --status applied
           20261211000100 20261212000100 20261212000200 20261212000300
           20261212000400 20261214000100 20261217000100
       - name: Apply new database changes
         if: steps.secrets.outputs.ready == 'true'
-        run: supabase db push --remote --password "$SUPABASE_DB_PASSWORD" --yes
+        run: supabase db push --remote="$DB_URL" --yes
 
   build:
     needs: migrate
