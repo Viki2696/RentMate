@@ -39,7 +39,7 @@ export default function MyRequest() {
         </Card>
         <Card className="p-4">
           <h2 className="mb-3 font-semibold">Updates</h2>
-          <Timeline events={events} viewer="tenant" />
+          <Timeline events={events} />
           {active ? <CommentBox ticketId={ticket.id} onDone={reload} /> : <p className="mt-3 text-xs text-slate-500">This request is finished. If the problem comes back, raise a new request or contact your landlord.</p>}
         </Card>
       </div>

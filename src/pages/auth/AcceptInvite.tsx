@@ -17,23 +17,30 @@ const schema = z
 type Values = z.infer<typeof schema>
 
 /**
- * Tenant activation. The token is checked again by the database during signup,
+ * Activation for invited tenants (?token=) and managers (?manager=). The token is checked again by the database during signup,
  * which links this login to exactly one tenant profile and sets role = tenant.
  */
 export default function AcceptInvite() {
   const [params] = useSearchParams()
-  const token = params.get('token') ?? ''
+  const managerToken = params.get('manager')
+  const token = managerToken ?? params.get('token') ?? ''
   const [error, setError] = useState<string | null>(null)
   const [sentTo, setSentTo] = useState<string | null>(null)
   const preview = useAsync(async () => {
     if (!token) return null
+    if (managerToken) {
+      const m = (unwrap(await supabase.rpc('get_manager_invitation_preview', { p_token: token })) as {
+        email: string; manager_name: string; landlord_name: string; valid: boolean
+      }[])[0]
+      return m ? { email: m.email, name: m.manager_name, landlord: m.landlord_name, valid: m.valid } : null
+    }
     const rows = unwrap(await supabase.rpc('get_invitation_preview', { p_token: token })) as {
       email: string
       tenant_first_name: string
       valid: boolean
     }[]
-    return rows[0] ?? null
-  }, [token])
+    return rows[0] ? { email: rows[0].email, name: rows[0].tenant_first_name, landlord: null, valid: rows[0].valid } : null
+  }, [token, managerToken])
   const { register, handleSubmit, formState } = useForm<Values>({ resolver: zodResolver(schema) })
 
   if (preview.loading) return <Spinner />
@@ -48,7 +55,7 @@ export default function AcceptInvite() {
 
   if (sentTo)
     return (
-      <AuthCard title="Check your email" subtitle={`We sent a confirmation link to ${sentTo}. Open it, then sign in. Your landlord approves your login before you can see your rental.`}>
+      <AuthCard title="Check your email" subtitle={`We sent a confirmation link to ${sentTo}. Open it, then sign in.${managerToken ? '' : ' Your landlord approves your login before you can see your rental.'}`}>
         <Link to="/login" className="text-sm font-medium text-brand-700 underline">Go to sign in</Link>
       </AuthCard>
     )
@@ -58,14 +65,14 @@ export default function AcceptInvite() {
     const { data, error } = await supabase.auth.signUp({
       email: inv.email,
       password,
-      options: { data: { invite_token: token }, emailRedirectTo: appUrl('/login') },
+      options: { data: managerToken ? { manager_token: token } : { invite_token: token }, emailRedirectTo: appUrl('/login') },
     })
     if (error) return setError(friendlyError(error))
     if (!data.session) setSentTo(inv.email)
   })
 
   return (
-    <AuthCard title={`Welcome, ${inv.tenant_first_name}`} subtitle="Your landlord invited you to RentMate. Set a password to activate your tenant account.">
+    <AuthCard title={`Welcome, ${inv.name}`} subtitle={managerToken ? `${inv.landlord || 'A landlord'} invited you to help manage their properties. Set a password to activate your account.` : 'Your landlord invited you to RentMate. Set a password to activate your tenant account.'}>
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <ErrorBanner message={error} />}
         <Field label="Email" htmlFor="email" hint="Invitations are tied to this email address.">

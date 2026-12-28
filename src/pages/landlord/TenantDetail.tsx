@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { Archive, ArchiveRestore, Check, ChevronLeft, Copy, Home, LogOut, Mail, Pencil, UserCheck, UserX } from 'lucide-react'
+import { Archive, ArchiveRestore, Check, ChevronLeft, Copy, Home, LogOut, Mail, Pencil, Trash2, UserCheck, UserX } from 'lucide-react'
+import { useAuth } from '../../auth/AuthProvider'
+import { canDeleteTenants } from '../../lib/roles'
 import { useAsync } from '../../lib/useAsync'
 import { friendlyError } from '../../lib/errors'
 import { formatDate, formatDateTime, formatMoney, ordinal } from '../../lib/format'
@@ -13,13 +15,15 @@ import { listSettlements } from '../../services/settlement'
 import { Badge, Button, Card, DetailList, ErrorBanner, Field, Input, Modal, PageHeader, Spinner, StatusBadge } from '../../components/ui'
 import { TenantForm } from '../../components/forms/TenantForm'
 import { AssignForm } from '../../components/forms/AssignForm'
+import { DeleteTenantForm } from '../../components/forms/DeleteTenantForm'
 import { MoveOutForm } from '../../components/forms/MoveOutForm'
 import { TenantAccount } from '../../components/TenantAccount'
 
 export default function TenantDetail() {
   const { tenantId = '' } = useParams()
   const navigate = useNavigate()
-  const [modal, setModal] = useState<'edit' | 'assign' | 'invite' | null>(null)
+  const { profile } = useAuth()
+  const [modal, setModal] = useState<'edit' | 'assign' | 'invite' | 'delete' | null>(null)
   const [movingOut, setMovingOut] = useState<OccupancyWithUnit | null>(null)
   const [actionError, setActionError] = useState<string | null>(null)
   const { data, error, loading, reload } = useAsync(
@@ -76,6 +80,7 @@ export default function TenantDetail() {
             <Button variant="secondary" onClick={() => run(() => updateTenant(tenant.id, { status: tenant.status === 'active' ? 'archived' : 'active' }))}>
               {tenant.status === 'active' ? <><Archive className="size-4" /> Archive</> : <><ArchiveRestore className="size-4" /> Restore</>}
             </Button>
+            {canDeleteTenants(profile) && <Button variant="danger" onClick={() => setModal('delete')}><Trash2 className="size-4" /> Delete</Button>}
             {!current && tenant.status === 'active' && <Button onClick={() => setModal('assign')}><Home className="size-4" /> Assign unit</Button>}
           </>
         }
@@ -181,6 +186,9 @@ export default function TenantDetail() {
       </Modal>
       <Modal open={modal === 'invite'} onClose={() => { setModal(null); void reload() }} title="Invite to tenant portal">
         <InviteDialog tenantId={tenant.id} defaultEmail={tenant.email ?? ''} />
+      </Modal>
+      <Modal open={modal === 'delete'} onClose={() => setModal(null)} title={`Delete ${tenant.full_name}?`}>
+        <DeleteTenantForm tenantId={tenant.id} tenantName={tenant.full_name} onCancel={() => setModal(null)} onDone={() => navigate('/app/tenants', { replace: true })} />
       </Modal>
       <Modal open={!!movingOut} onClose={() => setMovingOut(null)} title="Move out tenant">
         {movingOut && <MoveOutForm occupancy={movingOut} tenantName={tenant.full_name} onCancel={() => setMovingOut(null)} onDone={(id) => { setMovingOut(null); navigate(`/app/settlements/${id}`) }} />}

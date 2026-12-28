@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { BellRing, Copy, MessageCircle } from 'lucide-react'
+import { landlordName } from '../../../lib/roles'
 import { useAuth } from '../../../auth/AuthProvider'
 import { useAsync } from '../../../lib/useAsync'
 import { friendlyError } from '../../../lib/errors'
@@ -28,7 +29,7 @@ export function RemindersTab() {
 
   async function send(c: ReminderCandidate, channel: 'whatsapp' | 'copied') {
     setMsg(null)
-    const text = reminderText(c, profile?.full_name ?? '')
+    const text = reminderText(c, landlordName(profile))
     try {
       if (channel === 'whatsapp') {
         const n = whatsappNumber(c.phone)
@@ -72,7 +73,7 @@ export function RemindersTab() {
                   {Number(c.overdue_amount) > 0 ? <Badge tone="red">{formatMoney(c.overdue_amount)} overdue</Badge> : <Badge tone="amber">Due {formatDate(c.next_due_date)}</Badge>}
                 </div>
               </div>
-              <p className="mt-3 rounded-lg bg-slate-50 p-2 text-xs text-slate-700">{reminderText(c, profile?.full_name ?? '')}</p>
+              <p className="mt-3 rounded-lg bg-slate-50 p-2 text-xs text-slate-700">{reminderText(c, landlordName(profile))}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button onClick={() => send(c, 'whatsapp')} disabled={!whatsappNumber(c.phone)}><MessageCircle className="size-4" /> WhatsApp</Button>
                 <Button variant="secondary" onClick={() => send(c, 'copied')}><Copy className="size-4" /> {copied === c.tenant_id ? 'Copied' : 'Copy message'}</Button>

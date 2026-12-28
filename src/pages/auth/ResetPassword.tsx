@@ -17,7 +17,7 @@ type Values = z.infer<typeof schema>
 
 /** Reached from the reset email (or, with `welcome`, the tenant invite email); supabase-js turns the link into a session. */
 export default function ResetPassword({ welcome = false }: { welcome?: boolean }) {
-  const { session, loading } = useAuth()
+  const { session, profile, loading } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState<string | null>(null)
   const { register, handleSubmit, formState } = useForm<Values>({ resolver: zodResolver(schema) })
@@ -38,7 +38,7 @@ export default function ResetPassword({ welcome = false }: { welcome?: boolean }
   return (
     <AuthCard
       title={welcome ? 'Welcome to RentMate' : 'Choose a new password'}
-      subtitle={welcome ? `Your email ${session.user.email ?? ''} is confirmed. Choose a password for your tenant account. You will use it to sign in. Your landlord then approves your login.` : undefined}
+      subtitle={welcome ? `Your email ${session.user.email ?? ''} is confirmed. Choose a password. You will use it to sign in.${profile?.role === 'manager' ? ` You are a manager for ${profile.manager?.owner_name || 'your landlord'}.` : ' Your landlord then approves your login.'}` : undefined}
     >
       <form onSubmit={onSubmit} className="space-y-4" noValidate>
         {error && <ErrorBanner message={error} />}

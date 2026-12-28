@@ -39,7 +39,7 @@ caller's RLS, so another landlord's property or unit is simply "not found".
 - No overlapping stays per tenant: `EXCLUDE USING gist` on `daterange(move_in, move_out)`.
 - Move-out ≥ move-in; vacated ⇔ move-out date set; vacated tenancies are locked and
   cannot be reopened; agreed rent/deposit/due day are snapshotted on the tenancy.
-- No `DELETE` grants or policies on any table: archive or close instead.
+- No `DELETE` grants or policies on any table: archive or close instead. The one way to erase records is `delete_tenant_permanently` (see the 2026-12-28 section).
 - Audit triggers record actor, action, entity, before/after for profiles (role),
   properties, units, tenants, occupancies and invitations.
 
@@ -84,3 +84,12 @@ Checked on every test run: RLS enabled on every public table; anon has no table 
 - `handle_new_user` links the account to the tenant via the invite token with `login_status = 'invited'` while the email is unconfirmed; `set_tenant_login_access` refuses to approve an unopened invite, so a mistyped address can never gain access.
 - A trigger on `auth.users.email_confirmed_at` moves 'invited' to 'pending'. Re-inviting an 'invited' tenant deletes only that tenant's unconfirmed auth user.
 - SMTP credentials (Gmail app password) live only in the Supabase dashboard, never in the repo or chat.
+
+## Managers and permanent delete (2026-12-28)
+- `acting_owner_id()` answers "whose records may this person work on": an approved landlord's own id, an active manager's landlord, otherwise null. All landlord-side policies and functions compare `owner_id` with it (earlier sections that say `owner_id = auth.uid()` now mean this). It also checks that the landlord is approved, so blocking a landlord blocks their managers.
+- `is_landlord()` means the landlord personally. It guards adding/removing managers, their permission, the audit log and the deleted-tenants list. Managers cannot reach app-owner functions.
+- A manager is created only through a landlord's invitation (hashed one-time token, bound to the email, 7 days). Sign-up metadata such as `role` is still ignored. One login has one role and a manager works for one landlord.
+- Records a manager creates belong to the landlord (`owner_id`, and `created_by`/`received_by`); `audit_logs.actor_id` holds the person who really did it.
+- `delete_tenant_permanently` needs the landlord, or a manager with `can_delete_tenants`, plus the tenant's typed name. It runs in one transaction and also removes the login and the audit entries that copy the deleted data. The landlord keeps one line in `deleted_tenants` (name, when, by whom).
+- Shared room bills are kept when anyone else lived in the room that month or paid towards them. The deleted tenant's payments on those bills become a credit without a name, so balances do not move.
+- Photos: SQL cannot delete Storage files, so the function lists exactly the deleted tenant's files in `file_deletions`. The only Storage delete policy allows just those files, for someone who may delete tenants. Interrupted removals are retried when the Tenants page opens.

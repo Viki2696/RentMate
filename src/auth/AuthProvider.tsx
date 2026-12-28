@@ -34,6 +34,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const t = await supabase.from('tenants').select('login_status').eq('auth_user_id', s.user.id).maybeSingle()
       p = { ...p, tenant_login_status: t.error ? undefined : ((t.data?.login_status as Profile['tenant_login_status']) ?? null) }
     }
+    if (p?.role === 'manager') {
+      const m = await supabase.rpc('my_manager_access')
+      const row = (m.data as NonNullable<Profile['manager']>[] | null)?.[0]
+      p = { ...p, manager: row ?? { owner_name: '', active: false, can_delete_tenants: false } }
+    }
     setProfileError(error ? error.message : data ? null : 'Your account profile was not found.')
     setProfile(p)
   }, [])
