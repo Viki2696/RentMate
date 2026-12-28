@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { ChevronRight, Plus, Search, Users } from 'lucide-react'
+import { useAuth } from '../../auth/AuthProvider'
+import { canDeleteTenants } from '../../lib/roles'
+import { removeDeletedFiles } from '../../services/deleteTenant'
 import { useAsync } from '../../lib/useAsync'
 import { createTenant, listTenants } from '../../services/tenants'
 import { listTenantOccupancies } from '../../services/occupancies'
@@ -47,6 +50,10 @@ function PendingLogins({ onChanged }: { onChanged: () => void }) {
 export default function Tenants() {
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
+  const { profile } = useAuth()
+  const mayDelete = canDeleteTenants(profile)
+  // Finish removing a deleted tenant's photos if that was interrupted earlier.
+  useEffect(() => { if (mayDelete) removeDeletedFiles().catch(() => undefined) }, [mayDelete])
   const [status, setStatus] = useState<RecordStatus | 'all'>('active')
   const [search, setSearch] = useState('')
   const [debounced, setDebounced] = useState('')

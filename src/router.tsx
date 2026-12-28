@@ -68,6 +68,7 @@ export const router = createBrowserRouter([
           { path: 'maintenance/:ticketId', lazy: page(() => import('./pages/landlord/maintenance/TicketDetail')) },
           { path: 'reports', lazy: page(() => import('./pages/landlord/Reports')) },
           { path: 'settings', lazy: page(() => import('./pages/landlord/Settings')) },
+          { path: 'managers', lazy: page(() => import('./pages/landlord/Managers')) },
           { path: 'landlords', lazy: page(() => import('./pages/landlord/Landlords')) },
         ],
       },

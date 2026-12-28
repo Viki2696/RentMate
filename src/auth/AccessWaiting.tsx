@@ -14,10 +14,11 @@ export function AccessWaiting({ role, status }: { role: UserRole; status: Access
     <main className="flex min-h-dvh items-center justify-center bg-slate-50 p-4">
       <Card className="w-full max-w-md p-6 text-center">
         {rejected ? <ShieldX className="mx-auto size-10 text-red-600" aria-hidden /> : <Clock className="mx-auto size-10 text-amber-600" aria-hidden />}
-        <h1 className="mt-3 text-xl font-semibold">{rejected ? 'Access not approved' : 'Waiting for approval'}</h1>
+        <h1 className="mt-3 text-xl font-semibold">{rejected ? 'Access not approved' : role === 'manager' ? 'No access right now' : 'Waiting for approval'}</h1>
         <p className="mt-2 text-sm text-slate-600">
           {rejected
             ? `Your account has not been approved by ${who}. Please contact them if you think this is a mistake.`
+            : role === 'manager' ? 'Your landlord has not switched on your access, or their own account is on hold. Please contact them.'
             : `Your account is created. ${role === 'landlord' ? 'The RentMate owner' : 'Your landlord'} needs to approve it before you can use RentMate. Please check again later.`}
         </p>
         <div className="mt-5 flex justify-center gap-2">

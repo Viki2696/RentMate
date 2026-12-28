@@ -1,5 +1,5 @@
 // Row shapes mirroring supabase/migrations. Amounts are strings (PostgreSQL numeric).
-export type UserRole = 'landlord' | 'tenant'
+export type UserRole = 'landlord' | 'manager' | 'tenant'
 export type RecordStatus = 'active' | 'archived'
 export type OccupancyStatus = 'active' | 'vacated'
 export type UnitType = 'room' | 'apartment' | 'house' | 'shop' | 'other'
@@ -15,6 +15,8 @@ export interface Profile {
   is_app_owner: boolean
   /** Filled in by AuthProvider for tenants: their landlord's approval of this login. */
   tenant_login_status?: AccessStatus | null
+  /** Filled in by AuthProvider for managers: whose manager they are and what that landlord allows. */
+  manager?: { owner_name: string; active: boolean; can_delete_tenants: boolean }
 }
 
 /** 'invited' (tenants only): invite email sent, not opened yet. */

@@ -1,5 +1,13 @@
 # Changelog / implementation checklist
 
+## Managers and deleting tenants (built 2026-12-28, awaiting owner sign-off)
+- [x] Landlord can permanently delete a tenant with their history (login, IDs and photos, stays, bills, payments, deposit, requests, change history), separately from move-out and archive; asks for the tenant's name and shows what goes and what stays
+- [x] Shared room bills stay for the room-mates with the same balance: the deleted tenant's part becomes a nameless credit; repair costs stay
+- [x] Settings > Managers: landlord adds a manager by email (or link); the manager works on that landlord's records with their own login
+- [x] Deleting tenants is off for a manager until the landlord switches it on; landlord can switch it off or remove the manager at any time, with immediate effect
+- [x] Landlord sees which tenants were deleted, when and by whom
+- [x] Every landlord account has the same options for its own tenants and managers (owner decision: other owners use the app with their own account; no property transfer)
+
 ## Invite emails (2026-12-23)
 - [x] Invite button asks for the tenant's email and the app emails the invite (Supabase Auth sends it via the owner's Gmail SMTP); "Get a link instead" keeps the WhatsApp link
 - [x] Tenant opens the email, lands on /welcome, chooses a password; login is "invited" until the email is opened, then "waiting for approval"; landlord approves as before

@@ -1,7 +1,6 @@
 import { Navigate, Outlet, useLocation } from 'react-router'
 import { useAuth } from './AuthProvider'
 import { Spinner, ErrorBanner, Button } from '../components/ui'
-import type { UserRole } from '../lib/types'
 import { homeFor } from '../lib/roles'
 import { AccessWaiting } from './AccessWaiting'
 
@@ -9,7 +8,7 @@ import { AccessWaiting } from './AccessWaiting'
  * Route guard. This only decides which screens to show; the real protection is
  * row-level security in the database, which applies no matter what the UI does.
  */
-export function RequireRole({ role }: { role: UserRole }) {
+export function RequireRole({ role }: { role: 'landlord' | 'tenant' }) {
   const { session, profile, loading, profileError, signOut } = useAuth()
   const location = useLocation()
   if (loading) return <Spinner />
@@ -25,10 +24,12 @@ export function RequireRole({ role }: { role: UserRole }) {
       </div>
     )
   }
-  if (profile.role !== role) return <Navigate to={homeFor(profile.role)} replace />
+  // Managers work in the landlord area; the database limits them to their landlord's records.
+  if ((profile.role === 'manager' ? 'landlord' : profile.role) !== role) return <Navigate to={homeFor(profile.role)} replace />
   // The database decides access; this screen only explains it. (Missing values mean a database
   // without the approval update yet, which behaves as approved.)
-  const status = profile.role === 'landlord' ? (profile.access_status ?? 'approved') : (profile.tenant_login_status === undefined ? 'approved' : (profile.tenant_login_status ?? 'pending'))
+  const status = profile.role === 'manager' ? (profile.manager?.active ? 'approved' : 'pending')
+    : profile.role === 'landlord' ? (profile.access_status ?? 'approved') : (profile.tenant_login_status === undefined ? 'approved' : (profile.tenant_login_status ?? 'pending'))
   if (status !== 'approved') return <AccessWaiting role={profile.role} status={status} />
   return <Outlet />
 }

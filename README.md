@@ -54,6 +54,7 @@ Local email confirmation is off; sign-up logs you straight in.
 | `node e2e/ui-phase3.mjs` | Browser walkthrough of move-out → final reading → deductions → approve → refund, and the tenant's bills, receipts, deposit and statement on a phone |
 | `node e2e/ui-phase4.mjs` | Browser walkthrough of a tenant raising a request with photos on a phone, landlord triage, expense and resolution |
 | `node e2e/ui-phase5.mjs` | Reports + CSV, reminders, accessibility scan (axe) and installable-app checks (needs `npm run build && npx vite preview` on :4173) |
+| `node e2e/ui-managers-delete.mjs` | Manager invited by email, allowed to delete, deletes a tenant who shared a room (photos removed, room-mate's balance unchanged), access removed (needs email confirmations on) |
 | `node e2e/ui-walkthrough.mjs` | Browser walkthrough on desktop and phone sizes: sign-up → property → units → tenants → shared room → invite → tenant portal → move-out (needs the dev server and Chrome) |
 
 ## Deploy

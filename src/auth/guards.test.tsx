@@ -33,6 +33,16 @@ describe('RequireRole', () => {
     expect(await screen.findByText('tenant home')).toBeInTheDocument()
     expect(screen.queryByText('landlord home')).not.toBeInTheDocument()
   })
+  it('lets an active manager into the landlord area', async () => {
+    auth.value = { ...base, session: {}, profile: { role: 'manager', access_status: 'approved', manager: { owner_name: 'Ravi', active: true, can_delete_tenants: false } } }
+    renderAt('/app')
+    expect(await screen.findByText('landlord home')).toBeInTheDocument()
+  })
+  it('keeps a manager without access out', async () => {
+    auth.value = { ...base, session: {}, profile: { role: 'manager', access_status: 'approved', manager: { owner_name: 'Ravi', active: false, can_delete_tenants: false } } }
+    renderAt('/app')
+    expect(await screen.findByText('No access right now')).toBeInTheDocument()
+  })
   it('keeps a landlord out of the tenant portal', async () => {
     auth.value = { ...base, session: {}, profile: { role: 'landlord', access_status: 'approved' } }
     renderAt('/portal')

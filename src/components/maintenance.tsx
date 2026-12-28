@@ -1,3 +1,4 @@
+import { useAuth } from '../auth/AuthProvider'
 import { useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -98,8 +99,8 @@ export function AddPhotos({ ticketId, current, onDone }: { ticketId: string; cur
 }
 
 // ---------------------------------------------------------------- history
-function describe(e: TicketEvent, viewer: 'landlord' | 'tenant'): string {
-  const who = e.actor_role === viewer ? 'You' : e.actor_role === 'tenant' ? 'Tenant' : 'Landlord'
+function describe(e: TicketEvent, myId: string | undefined): string {
+  const who = e.actor_id === myId ? 'You' : e.actor_role === 'tenant' ? 'Tenant' : e.actor_role === 'manager' ? 'Manager' : 'Landlord'
   switch (e.event_type) {
     case 'created': return `${who} raised the request`
     case 'status': return `${who} changed the status: ${STATUS_LABEL[e.from_value as TicketStatus] ?? e.from_value} → ${STATUS_LABEL[e.to_value as TicketStatus] ?? e.to_value}`
@@ -111,13 +112,14 @@ function describe(e: TicketEvent, viewer: 'landlord' | 'tenant'): string {
   }
 }
 
-export function Timeline({ events, viewer }: { events: TicketEvent[]; viewer: 'landlord' | 'tenant' }) {
+export function Timeline({ events }: { events: TicketEvent[] }) {
+  const { profile } = useAuth()
   return (
     <ol className="space-y-3">
       {events.map((e) => (
         <li key={e.id} className={`text-sm ${e.event_type === 'comment' ? 'rounded-lg bg-slate-50 p-3' : ''}`}>
           <p className="flex flex-wrap items-baseline justify-between gap-x-2">
-            <span className="font-medium">{e.event_type === 'comment' && <MessageSquare className="mr-1 inline size-3.5" />}{describe(e, viewer)}</span>
+            <span className="font-medium">{e.event_type === 'comment' && <MessageSquare className="mr-1 inline size-3.5" />}{describe(e, profile?.id)}</span>
             <span className="text-xs text-slate-500">{formatDateTime(e.created_at)}</span>
           </p>
           {e.message && <p className="mt-1 whitespace-pre-wrap text-slate-700">{e.message}</p>}

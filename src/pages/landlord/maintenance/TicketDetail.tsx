@@ -43,7 +43,7 @@ export default function TicketDetail() {
           </Card>
           <Card className="p-4">
             <h2 className="mb-3 font-semibold">History and replies</h2>
-            <Timeline events={events} viewer="landlord" />
+            <Timeline events={events} />
             {!finished && <CommentBox ticketId={ticket.id} onDone={reload} />}
           </Card>
         </div>

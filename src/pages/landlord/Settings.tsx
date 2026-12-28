@@ -17,6 +17,7 @@ type Values = z.infer<typeof schema>
 
 export default function Settings() {
   const { profile, session, refreshProfile } = useAuth()
+  const isManager = profile?.role === 'manager'
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const { register, handleSubmit, formState } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -32,7 +33,7 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Settings" description="Your landlord profile and defaults." />
+      <PageHeader title="Settings" description={isManager ? `You are a manager for ${profile?.manager?.owner_name || 'your landlord'}.` : 'Your landlord profile and defaults.'} />
       <div className="mb-4"><InstallApp /></div>
       {profile?.is_app_owner && (
         <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
@@ -43,6 +44,15 @@ export default function Settings() {
           <Link to="/app/landlords" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800">Landlord accounts</Link>
         </Card>
       )}
+      {!isManager && (
+        <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
+          <div>
+            <h2 className="font-semibold">Managers</h2>
+            <p className="text-sm text-slate-600">Let someone help run your properties, and decide if they may delete tenants.</p>
+          </div>
+          <Link to="/app/managers" className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800">Manage access</Link>
+        </Card>
+      )}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
           <h2 className="mb-4 font-semibold">Profile</h2>
@@ -51,7 +61,7 @@ export default function Settings() {
             <Field label="Full name" htmlFor="s-name" error={formState.errors.full_name?.message}>
               <Input id="s-name" {...register('full_name')} />
             </Field>
-            <Field label="Phone (shown to your tenants)" htmlFor="s-phone" error={formState.errors.phone?.message}>
+            <Field label={isManager ? 'Phone' : 'Phone (shown to your tenants)'} htmlFor="s-phone" error={formState.errors.phone?.message}>
               <Input id="s-phone" type="tel" {...register('phone')} />
             </Field>
             <Button type="submit" loading={formState.isSubmitting}>Save</Button>
@@ -59,7 +69,7 @@ export default function Settings() {
         </Card>
         <Card className="p-4">
           <h2 className="mb-4 font-semibold">Account</h2>
-          <DetailList items={[['Email', session?.user.email], ['Role', 'Landlord'], ['Currency', 'INR (₹)'], ['Timezone', 'Asia/Kolkata']]} />
+          <DetailList items={[['Email', session?.user.email], ['Role', isManager ? 'Manager' : 'Landlord'], ['Currency', 'INR (₹)'], ['Timezone', 'Asia/Kolkata']]} />
           <p className="mt-4 text-xs text-slate-500">Rent defaults and notification preferences arrive with Phase 2 and Phase 5.</p>
         </Card>
       </div>
