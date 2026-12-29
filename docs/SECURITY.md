@@ -53,8 +53,8 @@ returns just the invited email and first name.
 No government ID numbers or scans in Phase 1. Tenant notes warn against it.
 
 ## Money, settlement and maintenance (Phases 2-4)
-- Ledger rows (charges, credits, payments, allocations, deposit entries, settlements, expenses) have no UPDATE/DELETE grants for app users. Corrections are reversals, credits or voids with a reason, all audited.
-- Settlement approval runs in one transaction and locks the tenancy's deposit; afterwards no deposit entry, deduction or reversal can be added.
+- Ledger rows (charges, credits, payments, allocations, deposit entries, settlements, expenses) have no UPDATE/DELETE grants for app users. Corrections are reversals, credits, voids or edits through checked functions (`edit_charge`, `edit_deposit_transaction`) with a reason, all audited; an edited row keeps its old values.
+- Settlement approval runs in one transaction and locks the tenancy's deposit; afterwards no deposit entry, deduction or reversal can be added or edited.
 - Maintenance photos live in the private `ticket-photos` bucket (5 MB, JPG/PNG/WebP). Storage policies reuse `can_view_ticket` / `can_add_to_ticket`, so photo access equals ticket access (AC-11). There are no update/delete policies; links are short-lived signed URLs. Repair expenses are landlord-only.
 
 ## Reports, exports and reminders (Phase 5)

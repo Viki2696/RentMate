@@ -10,6 +10,7 @@ import { getSettlement, getSettlementPreview, getTenancyHeader, listDeductions, 
 import { Badge, Button, Card, ErrorBanner, Modal, PageHeader, Spinner } from '../../components/ui'
 import { ReadingForm } from '../../components/forms/BillingForms'
 import { ApproveForm, DeductionForm, RefundForm } from '../../components/forms/SettlementForms'
+import { DepositCard } from '../../components/DepositCard'
 import { SettlementStatement } from '../../components/SettlementStatement'
 
 function Step({ n, title, done, children }: { n: number; title: string; done: boolean; children: React.ReactNode }) {
@@ -129,7 +130,12 @@ export default function Settlement() {
             )}
           </Step>
 
-          <Step n={3} title="Deductions" done={false}>
+          <Step n={3} title="Deposit received" done={false}>
+            <p className="mb-2 text-sm text-slate-600">Check this is right. It cannot be changed after you approve.</p>
+            <DepositCard bare agreedLocked occupancyId={occupancyId} agreed={preview.deposit_agreed} held={preview.deposit_held} txns={depositTxns} onChanged={() => void reload()} />
+          </Step>
+
+          <Step n={4} title="Deductions" done={false}>
             {active.length === 0 ? <p className="mb-2 text-sm text-slate-600">No deductions. Add one for damage, cleaning or missing items, with a reason.</p> : (
               <ul className="mb-2 divide-y divide-slate-100 text-sm">
                 {active.map((d) => (

@@ -2,7 +2,7 @@ import { Link } from 'react-router'
 import { Wallet } from 'lucide-react'
 import { useAsync } from '../../lib/useAsync'
 import { formatDate, formatMoney } from '../../lib/format'
-import { depositLineIsOut, depositLineLabel, METHOD_LABEL, receiptNo } from '../../lib/money'
+import { METHOD_LABEL, receiptNo } from '../../lib/money'
 import { listDepositTransactions, listPayments } from '../../services/billing'
 import { listTenantOccupancies } from '../../services/occupancies'
 import { listSettlements } from '../../services/settlement'
@@ -10,6 +10,7 @@ import { supabase } from '../../lib/supabase'
 import { unwrap } from '../../lib/errors'
 import type { DepositBalance } from '../../lib/types'
 import { Badge, Card, EmptyState, ErrorBanner, PageHeader, Spinner } from '../../components/ui'
+import { DepositLines } from '../../components/DepositCard'
 import { MyProofsList } from '../../components/PaymentProofs'
 
 /** Tenant: payment receipts, deposit ledger and move-out statements. */
@@ -61,7 +62,6 @@ export default function MyPayments() {
 
       <h2 className="mb-3 font-semibold">Security deposit</h2>
       {deposits.length === 0 ? <p className="text-sm text-slate-500">No deposit recorded.</p> : deposits.map(({ occ, txns, balance, settlement }) => {
-        const reversed = new Set(txns.filter((t) => t.reverses_id).map((t) => t.reverses_id))
         return (
           <Card key={occ.id} className="mb-4 p-4">
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
@@ -69,15 +69,7 @@ export default function MyPayments() {
               <p className="text-sm">Held now: <strong>{formatMoney(balance?.held ?? 0)}</strong> <span className="text-slate-500">of {formatMoney(occ.deposit_agreed)} agreed</span></p>
             </div>
             {txns.length === 0 ? <p className="text-sm text-slate-500">No deposit entries yet.</p> : (
-              <ul className="divide-y divide-slate-100 text-sm">
-                {txns.map((t) => (
-                  <li key={t.id} className={`flex justify-between gap-2 py-1.5 ${reversed.has(t.id) ? 'text-slate-400 line-through' : ''}`}>
-                    <span>{depositLineLabel(t)}{t.reason && <span className="block text-xs text-slate-500">{t.reason}</span>}</span>
-                    <span className="whitespace-nowrap text-slate-600">{formatDate(t.transaction_date)}</span>
-                    <span className="whitespace-nowrap font-medium">{depositLineIsOut(t.type) ? '−' : ''}{formatMoney(t.amount)}</span>
-                  </li>
-                ))}
-              </ul>
+              <DepositLines txns={txns} />
             )}
             {occ.status === 'vacated' && (
               <p className="mt-3 text-sm">

@@ -1,5 +1,11 @@
 # Changelog / implementation checklist
 
+## Edit and delete deposits (built 2026-12-29, awaiting owner sign-off)
+- [x] Tenant page > Security deposit: edit or delete the agreed amount, and edit or delete each deposit received (amount, date, method, reference, note), with a reason
+- [x] An edited entry shows its old amount and the reason; a deleted one stays crossed out and no longer counts; the tenant sees both
+- [x] After move-out, wrong entries can still be fixed on the Settle deposit page; nothing changes once the settlement is approved
+- [x] Managers can do the same for their landlord's tenants
+
 ## Managers and deleting tenants (built 2026-12-28, awaiting owner sign-off)
 - [x] Landlord can permanently delete a tenant with their history (login, IDs and photos, stays, bills, payments, deposit, requests, change history), separately from move-out and archive; asks for the tenant's name and shows what goes and what stays
 - [x] Shared room bills stay for the room-mates with the same balance: the deleted tenant's part becomes a nameless credit; repair costs stay
