@@ -124,7 +124,7 @@ export default function TenantDetail() {
         </>
       )}
 
-      <TenantAccount tenantId={tenant.id} current={current} />
+      <TenantAccount tenantId={tenant.id} current={current} onTenancyChanged={() => void reload()} />
 
       <h2 className="mb-3 font-semibold">Tenancy history</h2>
       {occupancies.length === 0 ? (

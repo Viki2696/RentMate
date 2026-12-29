@@ -277,7 +277,9 @@ export async function listDepositTransactions(occupancyId: string): Promise<Depo
   return unwrap(await supabase.from('deposit_transactions').select('*').eq('occupancy_id', occupancyId).order('transaction_date').order('created_at'))
 }
 
-export async function recordDeposit(input: { occupancyId: string; type: 'received' | 'additional'; amount: string; date: string; method: PaymentMethod; reference: string; note: string }) {
+export interface DepositInput { type: 'received' | 'additional'; amount: string; date: string; method: PaymentMethod; reference: string; note: string }
+
+export async function recordDeposit(input: DepositInput & { occupancyId: string }) {
   return unwrap(
     await supabase.rpc('record_deposit', {
       p_occupancy_id: input.occupancyId, p_type: input.type, p_amount: input.amount, p_transaction_date: input.date,
@@ -286,6 +288,14 @@ export async function recordDeposit(input: { occupancyId: string; type: 'receive
   ) as string
 }
 
+export async function editDeposit(transactionId: string, input: DepositInput & { reason: string }) {
+  unwrap(await supabase.rpc('edit_deposit_transaction', {
+    p_transaction_id: transactionId, p_type: input.type, p_amount: input.amount, p_transaction_date: input.date,
+    p_method: input.method, p_reference: input.reference, p_note: input.note, p_reason: input.reason,
+  }))
+}
+
+/** "Delete" in the app: the entry stops counting and stays in the history. */
 export async function reverseDeposit(transactionId: string, reason: string) {
   unwrap(await supabase.rpc('reverse_deposit_transaction', { p_transaction_id: transactionId, p_reason: reason }))
 }

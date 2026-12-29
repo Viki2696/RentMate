@@ -8,9 +8,9 @@ import { formatDate, formatMoney, todayISO } from '../../lib/format'
 import { useAsync } from '../../lib/useAsync'
 import { moneyString } from '../../lib/validation'
 import { CHARGE_LABEL, formatPeriod, fromPaise, METHOD_LABEL, toPaise } from '../../lib/money'
-import type { ChargeType, MeterType, PaymentMethod } from '../../lib/types'
+import type { ChargeType, DepositTransaction, MeterType, PaymentMethod } from '../../lib/types'
 import {
-  addCharge, addMeter, creditCharge, editCharge, listOutstandingCharges, recordDeposit, recordPayment, recordReading, type MeterWithLast,
+  addCharge, addMeter, creditCharge, editCharge, editDeposit, listOutstandingCharges, recordDeposit, recordPayment, recordReading, type MeterWithLast,
 } from '../../services/billing'
 import { Badge, Button, ErrorBanner, Field, Input, Select, Spinner, Textarea } from '../ui'
 
@@ -492,19 +492,27 @@ const depositSchema = z.object({
   method: z.enum(['cash', 'bank_transfer', 'upi', 'cheque', 'other']),
   reference: z.string().trim().max(120),
   note: z.string().trim().max(500),
+  change_reason: z.string().trim().max(500),
 })
+const depositEditSchema = depositSchema.extend({ change_reason: z.string().trim().min(3, 'Please give a reason').max(500) })
 type DepositValues = z.infer<typeof depositSchema>
 
-export function DepositForm({ occupancyId, suggested, onDone, onCancel }: { occupancyId: string; suggested?: string; onDone: () => void; onCancel: () => void }) {
+/** Records a deposit, or corrects the entry passed as `editing`. */
+export function DepositForm({ occupancyId, suggested, editing, onDone, onCancel }: { occupancyId: string; suggested?: string; editing?: DepositTransaction; onDone: () => void; onCancel: () => void }) {
   const [error, setError] = useState<string | null>(null)
   const { register, handleSubmit, formState } = useForm<DepositValues>({
-    resolver: zodResolver(depositSchema),
-    defaultValues: { type: 'received', amount: suggested && toPaise(suggested) > 0 ? suggested : '', date: todayISO(), method: 'upi', reference: '', note: '' },
+    resolver: zodResolver(editing ? depositEditSchema : depositSchema),
+    defaultValues: editing ? {
+      type: editing.type === 'additional' ? 'additional' : 'received', amount: String(editing.amount), date: editing.transaction_date,
+      method: editing.method ?? 'other', reference: editing.reference, note: editing.reason, change_reason: '',
+    } : { type: 'received', amount: suggested && toPaise(suggested) > 0 ? suggested : '', date: todayISO(), method: 'upi', reference: '', note: '', change_reason: '' },
   })
   const submit = handleSubmit(async (v) => {
     setError(null)
     try {
-      await recordDeposit({ occupancyId, type: v.type, amount: v.amount, date: v.date, method: v.method, reference: v.reference, note: v.note })
+      const input = { type: v.type, amount: v.amount, date: v.date, method: v.method, reference: v.reference, note: v.note }
+      if (editing) await editDeposit(editing.id, { ...input, reason: v.change_reason })
+      else await recordDeposit({ occupancyId, ...input })
       onDone()
     } catch (err) {
       setError(friendlyError(err))
@@ -529,8 +537,13 @@ export function DepositForm({ occupancyId, suggested, onDone, onCancel }: { occu
         <Field label="Reference" htmlFor="d-ref"><Input id="d-ref" {...register('reference')} /></Field>
         <Field label="Note" htmlFor="d-note"><Input id="d-note" {...register('note')} /></Field>
       </div>
+      {editing && (
+        <Field label="Reason for the change" htmlFor="d-why" error={e.change_reason?.message} hint="The tenant can see the old amount and this reason.">
+          <Input id="d-why" placeholder="e.g. Wrong amount entered" aria-invalid={!!e.change_reason} {...register('change_reason')} />
+        </Field>
+      )}
       <p className="text-xs text-slate-500">Deductions and refunds are handled when the tenant moves out, under Settle deposit.</p>
-      <FormActions onCancel={onCancel} submitLabel="Save deposit" loading={formState.isSubmitting} />
+      <FormActions onCancel={onCancel} submitLabel={editing ? 'Save changes' : 'Save deposit'} loading={formState.isSubmitting} />
     </form>
   )
 }

@@ -206,6 +206,8 @@ export interface DepositTransaction {
   payment_id: string | null
   /** Set when rent paid for days after move-out was moved into the deposit at settlement. */
   from_charge_id: string | null
+  /** Earlier values of this entry, oldest first. */
+  edits: { at: string; reason: string; old_amount: string; old_date: string }[]
   created_at: string
 }
 
