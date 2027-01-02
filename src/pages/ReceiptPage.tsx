@@ -1,5 +1,7 @@
 import { Link, useParams } from 'react-router'
 import { ChevronLeft, Printer } from 'lucide-react'
+import { useAuth } from '../auth/AuthProvider'
+import { noteReceiptDownload } from '../services/tenantLinks'
 import { useAsync } from '../lib/useAsync'
 import { formatDate, formatDateTime, formatMoney } from '../lib/format'
 import { CHARGE_LABEL, formatPeriod, METHOD_LABEL, receiptNo } from '../lib/money'
@@ -9,6 +11,7 @@ import { Badge, Button, Card, ErrorBanner, Spinner } from '../components/ui'
 /** Printable receipt. Shared by landlord and tenant; RLS decides who can open it. */
 export default function ReceiptPage({ backTo, backLabel }: { backTo: string; backLabel: string }) {
   const { paymentId = '' } = useParams()
+  const { profile } = useAuth()
   const { data, error, loading, reload } = useAsync(() => getReceipt(paymentId), [paymentId])
   if (loading) return <Spinner />
   if (error) return <ErrorBanner message={error} onRetry={reload} />
@@ -19,7 +22,7 @@ export default function ReceiptPage({ backTo, backLabel }: { backTo: string; bac
     <>
       <div className="mb-4 flex items-center justify-between print:hidden">
         <Link to={backTo} className="inline-flex items-center gap-1 text-sm text-slate-600 hover:text-slate-900"><ChevronLeft className="size-4" /> {backLabel}</Link>
-        <Button variant="secondary" onClick={() => window.print()}><Printer className="size-4" /> Print / save PDF</Button>
+        <Button variant="secondary" onClick={() => { if (profile?.role === 'tenant') void noteReceiptDownload(paymentId); window.print() }}><Printer className="size-4" /> {profile?.role === 'tenant' ? 'Download receipt' : 'Print / save PDF'}</Button>
       </div>
       <Card className="mx-auto max-w-xl p-6 print:border-0 print:shadow-none">
         <div className="flex items-start justify-between gap-4 border-b border-slate-200 pb-4">

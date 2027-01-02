@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { InstallApp } from '../../components/InstallApp'
-import { MyDocuments } from '../../components/TenantDocuments'
+import { MyDocuments, MyDocumentsByLink } from '../../components/TenantDocuments'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -27,7 +27,8 @@ export default function TenantProfile() {
 }
 
 function ProfileForm({ me }: { me: Tenant }) {
-  const { session, signOut } = useAuth()
+  const { session, profile, signOut } = useAuth()
+  const byLink = !!profile?.private_link
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null)
   const { register, handleSubmit, formState } = useForm<Values>({
     resolver: zodResolver(schema),
@@ -45,11 +46,12 @@ function ProfileForm({ me }: { me: Tenant }) {
   return (
     <>
       <PageHeader title="Profile" />
-      <div className="mb-4"><InstallApp /></div>
+      {/* On iPhone a home-screen app starts empty, without the link, so it is only offered with a login. */}
+      {!(byLink && /iphone|ipad|ipod/i.test(navigator.userAgent)) && <div className="mb-4"><InstallApp /></div>}
       <div className="grid gap-4 lg:grid-cols-2">
         <Card className="p-4">
-          <DetailList items={[['Name', me.full_name], ['Email', session?.user.email]]} />
-          <p className="mt-3 text-xs text-slate-500">To change your name or email, ask your landlord.</p>
+          <DetailList items={byLink ? [['Name', me.full_name], ['Opened with', 'Private link and PIN']] : [['Name', me.full_name], ['Email', session?.user.email]]} />
+          <p className="mt-3 text-xs text-slate-500">{byLink ? 'This phone is remembered. Sign out if it is not yours; to come back, open the link from your landlord and enter your PIN.' : 'To change your name or email, ask your landlord.'}</p>
           <Button variant="secondary" className="mt-4" onClick={() => void signOut()}>Sign out</Button>
         </Card>
         <Card className="p-4">
@@ -63,7 +65,7 @@ function ProfileForm({ me }: { me: Tenant }) {
           </form>
         </Card>
       </div>
-      <div className="mt-4"><MyDocuments tenantId={me.id} /></div>
+      <div className="mt-4">{byLink ? <MyDocumentsByLink tenantId={me.id} /> : <MyDocuments tenantId={me.id} />}</div>
     </>
   )
 }

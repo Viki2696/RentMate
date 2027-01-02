@@ -1,5 +1,14 @@
 # Changelog / implementation checklist
 
+## Private links for tenants, and alerts (built 2027-01-02, awaiting owner sign-off)
+- [x] Tenant page > Private link: share by WhatsApp; the tenant chooses a 4-digit PIN and needs no email or password; that phone is remembered (180 days)
+- [x] Five wrong PINs lock the link; landlord can reset the PIN or cancel the link; it ends at move-out; easy PINs (1234, 1111) are refused
+- [x] On the link: bills, receipts, payment screenshots, requests, contact details, ID upload (ID details and photos are never shown back)
+- [x] Rent reminders can carry the link
+- [x] Alerts page and bell for landlords and managers: payment screenshot, request, reply, document, receipt download, contact change, link opened or locked
+- [x] The same alerts on the landlord's phone while the app is closed (web push, Edge Function `phone-alerts`)
+- [ ] Hosted project: switch on "Allow anonymous sign-ins"; add the `phone-alerts` function
+
 ## Edit and delete deposits (built 2026-12-29, awaiting owner sign-off)
 - [x] Tenant page > Security deposit: edit or delete the agreed amount, and edit or delete each deposit received (amount, date, method, reference, note), with a reason
 - [x] An edited entry shows its old amount and the reason; a deleted one stays crossed out and no longer counts; the tenant sees both

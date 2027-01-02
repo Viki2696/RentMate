@@ -43,3 +43,24 @@ self.addEventListener('fetch', (event) => {
     )
   }
 })
+
+// Alerts for landlords. The message arrives encrypted and only this phone can read it.
+self.addEventListener('push', (event) => {
+  let m = {}
+  try { m = event.data.json() } catch { /* show the plain alert below */ }
+  event.waitUntil(self.registration.showNotification(m.title || 'RentMate', {
+    body: m.body || '', icon: BASE + 'icon-192.png', tag: m.id, data: { link: m.link || '/app/alerts' },
+  }))
+})
+
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  // Links come as app paths ("/app/..."); only ever open this app.
+  const url = new URL(BASE + String(event.notification.data?.link || '').replace(/^\/+/, ''), self.location.origin).href
+  event.waitUntil(self.clients.matchAll({ type: 'window' }).then(async (open) => {
+    const tab = open.find((c) => c.url.startsWith(self.location.origin + BASE))
+    if (!tab) return self.clients.openWindow(url)
+    await tab.focus()
+    return tab.navigate(url).catch(() => self.clients.openWindow(url))
+  }))
+})

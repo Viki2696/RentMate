@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import { isConfigured } from '../lib/env'
 import type { Profile } from '../lib/types'
+import { turnOffPhoneAlerts } from '../services/alerts'
 
 interface AuthState {
   session: Session | null
@@ -29,6 +30,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Role comes from the database (set by the signup trigger), never from client metadata.
     const { data, error } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
     let p = data as Profile | null
+    if (s.user.is_anonymous) {
+      // A phone let in by a private link. Before the PIN is accepted it has no profile, which is not an error.
+      if (p) {
+        const t = await supabase.rpc('my_link_tenant_id')
+        p = { ...p, private_link: t.error || t.data ? 'active' : 'ended' }
+      }
+      setProfileError(error ? error.message : null)
+      setProfile(p)
+      return
+    }
     if (p?.role === 'tenant') {
       // A tenant's landlord approves their login; until then the database shows them nothing.
       const t = await supabase.from('tenants').select('login_status').eq('auth_user_id', s.user.id).maybeSingle()
@@ -68,8 +79,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     profile,
     loading,
     profileError,
-    refreshProfile: () => loadProfile(session),
+    // Reads the session afresh: the caller may have signed in a moment ago.
+    refreshProfile: async () => loadProfile((await supabase.auth.getSession()).data.session),
     signOut: async () => {
+      // A signed-out phone must not keep getting the landlord's alerts.
+      if (profile && profile.role !== 'tenant') await turnOffPhoneAlerts().catch(() => undefined)
       await supabase.auth.signOut()
       setProfile(null)
     },

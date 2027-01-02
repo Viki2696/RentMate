@@ -35,6 +35,7 @@ export default function Login() {
       footer={
         <>
           New landlord? <Link to="/signup" className="font-medium text-brand-700 underline">Create an account</Link>
+          <span className="mt-2 block max-w-sm">Tenant without a login? Open the link your landlord sent you on WhatsApp.</span>
         </>
       }
     >
