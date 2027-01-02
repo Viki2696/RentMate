@@ -1,5 +1,16 @@
 # Changelog / implementation checklist
 
+## Tenant sign-in with mobile number and PIN, and alerts (built 2027-01-02, awaiting owner sign-off)
+- [x] One short address for every tenant (the app's own address); they sign in with their mobile number and a 6-digit PIN, no email or password
+- [x] Only the landlord can let someone in: Tenant page > Give a PIN (first PIN, 7 days, sent by WhatsApp); the tenant then chooses an own PIN; that phone is remembered (180 days)
+- [x] Wrong PINs: 15 minutes' pause after each 5, locked after 15; the landlord can give a new PIN or stop access; it ends at move-out; easy PINs are refused
+- [x] The same number on several tenancies: each PIN opens its own; if one PIN fits several, the tenant picks the room
+- [x] With a PIN: bills, receipts, payment screenshots, requests, contact details, ID upload (ID details and photos are never shown back)
+- [x] Rent reminders mention the address for tenants who use a PIN
+- [x] Alerts page and bell for landlords and managers: payment screenshot, request, reply, document, receipt download, contact change, sign-in, wrong PINs, lock
+- [x] The same alerts on the landlord's phone while the app is closed (web push, Edge Function `phone-alerts`)
+- [ ] Hosted project: switch on "Allow anonymous sign-ins"; add the `phone-alerts` function
+
 ## Edit and delete deposits (built 2026-12-29, awaiting owner sign-off)
 - [x] Tenant page > Security deposit: edit or delete the agreed amount, and edit or delete each deposit received (amount, date, method, reference, note), with a reason
 - [x] An edited entry shows its old amount and the reason; a deleted one stays crossed out and no longer counts; the tenant sees both

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { InstallApp } from '../../components/InstallApp'
+import { PhoneAlerts } from '../../components/PhoneAlerts'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -35,6 +36,7 @@ export default function Settings() {
     <>
       <PageHeader title="Settings" description={isManager ? `You are a manager for ${profile?.manager?.owner_name || 'your landlord'}.` : 'Your landlord profile and defaults.'} />
       <div className="mb-4"><InstallApp /></div>
+      <PhoneAlerts />
       {profile?.is_app_owner && (
         <Card className="mb-4 flex flex-wrap items-center justify-between gap-3 p-4">
           <div>

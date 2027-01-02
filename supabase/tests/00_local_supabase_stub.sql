@@ -17,6 +17,7 @@ create table auth.users (
   email text unique,
   raw_user_meta_data jsonb not null default '{}',
   email_confirmed_at timestamptz default now(), -- confirmations off, like local Supabase
+  is_anonymous boolean not null default false,
   created_at timestamptz not null default now()
 );
 

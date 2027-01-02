@@ -17,6 +17,7 @@ import { TenantForm } from '../../components/forms/TenantForm'
 import { AssignForm } from '../../components/forms/AssignForm'
 import { DeleteTenantForm } from '../../components/forms/DeleteTenantForm'
 import { MoveOutForm } from '../../components/forms/MoveOutForm'
+import { TenantPinCard } from '../../components/TenantPinCard'
 import { TenantAccount } from '../../components/TenantAccount'
 
 export default function TenantDetail() {
@@ -98,6 +99,8 @@ export default function TenantDetail() {
         />
         {tenant.notes && <p className="mt-4 whitespace-pre-wrap text-sm text-slate-700">{tenant.notes}</p>}
       </Card>
+
+      <TenantPinCard key={current?.id ?? 'none'} tenant={tenant} />
 
       {unsettled.map((o) => (
         <Card key={o.id} className="mb-4 flex flex-wrap items-center justify-between gap-2 border-amber-300 bg-amber-50 p-4">

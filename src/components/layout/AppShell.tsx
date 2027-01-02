@@ -1,7 +1,8 @@
-import { useState, type ComponentType } from 'react'
-import { NavLink, Outlet, useLocation } from 'react-router'
-import { ChevronsLeft, ChevronsRight, Home, LogOut, Menu, X } from 'lucide-react'
+import { useEffect, useState, type ComponentType } from 'react'
+import { Link, NavLink, Outlet, useLocation } from 'react-router'
+import { Bell, ChevronsLeft, ChevronsRight, Home, LogOut, Menu, X } from 'lucide-react'
 import { useAuth } from '../../auth/AuthProvider'
+import { countUnseenAlerts } from '../../services/alerts'
 import { cx } from '../ui'
 
 export interface NavItem {
@@ -12,12 +13,30 @@ export interface NavItem {
   badge?: string
 }
 
+/** New alerts for a landlord or manager, refreshed every minute while the app is on screen. */
+function useUnseenAlerts(on: boolean): number {
+  const [count, setCount] = useState(0)
+  useEffect(() => {
+    if (!on) return
+    const check = () => { if (document.visibilityState === 'visible') countUnseenAlerts().then(setCount, () => undefined) }
+    const seen = () => setCount(0)
+    check()
+    const timer = setInterval(check, 60_000)
+    document.addEventListener('visibilitychange', check)
+    window.addEventListener('rentmate-alerts-seen', seen)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', check); window.removeEventListener('rentmate-alerts-seen', seen) }
+  }, [on])
+  return count
+}
+
 /**
  * Responsive shell: collapsible sidebar on desktop; bottom navigation plus a
  * slide-in drawer on mobile.
  */
 export function AppShell({ items, mobileItems, areaLabel }: { items: NavItem[]; mobileItems: NavItem[]; areaLabel: string }) {
   const { profile, signOut } = useAuth()
+  const landlordSide = profile?.role === 'landlord' || profile?.role === 'manager'
+  const unseen = useUnseenAlerts(landlordSide)
   const [collapsed, setCollapsed] = useState(false)
   const [drawerOpen, setDrawerOpen] = useState(false)
   const location = useLocation()
@@ -40,6 +59,7 @@ export function AppShell({ items, mobileItems, areaLabel }: { items: NavItem[]; 
           <NavLink to={item.to} end={item.end} className={linkClass} title={compact ? item.label : undefined}>
             <item.icon className="size-5 shrink-0" aria-hidden />
             {!compact && <span className="flex-1">{item.label}</span>}
+            {item.to === '/app/alerts' && unseen > 0 && <span className="rounded-full bg-red-600 px-1.5 text-[11px] font-semibold text-white">{unseen > 99 ? '99+' : unseen}</span>}
             {!compact && item.badge && <span className="text-[10px] font-normal text-slate-400">{item.badge}</span>}
           </NavLink>
         </li>
@@ -99,9 +119,17 @@ export function AppShell({ items, mobileItems, areaLabel }: { items: NavItem[]; 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-20 flex h-14 items-center justify-between border-b border-slate-200 bg-white px-4 lg:hidden">
         <Brand />
-        <button type="button" onClick={() => setDrawerOpen(true)} className="rounded p-2 text-slate-600 hover:bg-slate-100" aria-label="Open menu">
-          <Menu className="size-5" />
-        </button>
+        <div className="flex items-center gap-1">
+          {landlordSide && (
+            <Link to="/app/alerts" className="relative rounded p-2 text-slate-600 hover:bg-slate-100" aria-label={unseen > 0 ? `Alerts, ${unseen} new` : 'Alerts'}>
+              <Bell className="size-5" />
+              {unseen > 0 && <span className="absolute right-0 top-0 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">{unseen > 99 ? '99+' : unseen}</span>}
+            </Link>
+          )}
+          <button type="button" onClick={() => setDrawerOpen(true)} className="rounded p-2 text-slate-600 hover:bg-slate-100" aria-label="Open menu">
+            <Menu className="size-5" />
+          </button>
+        </div>
       </header>
 
       {/* Mobile drawer */}

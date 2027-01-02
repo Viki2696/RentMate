@@ -31,10 +31,11 @@ export default function Login() {
   return (
     <AuthCard
       title="Sign in"
-      subtitle="Landlords and tenants use the same sign-in."
+      subtitle="For landlords, managers, and tenants with an email login."
       footer={
         <>
           New landlord? <Link to="/signup" className="font-medium text-brand-700 underline">Create an account</Link>
+          <span className="mt-2 block">Tenant with a PIN? <Link to="/" className="font-medium text-brand-700 underline">Use your mobile number</Link></span>
         </>
       }
     >

@@ -7,6 +7,7 @@ import { PHOTO_TYPES } from '../lib/images'
 import {
   DOC_LABEL, documentPhotoUrls, listDocuments, reviewDocument, submitDocument, type DocStatus, type DocType, type TenantDocument,
 } from '../services/documents'
+import { listMyDocumentStatus } from '../services/tenantPins'
 import { Badge, Button, Card, ErrorBanner, Field, Input, Modal, Select, Spinner, Textarea } from './ui'
 
 export function DocStatusBadge({ status }: { status: DocStatus }) {
@@ -70,6 +71,48 @@ export function MyDocuments({ tenantId }: { tenantId: string }) {
             <DocCard key={d.id} doc={d} urls={data.urls}>
               <button type="button" className="mt-2 text-sm text-brand-700 underline" onClick={() => setAdding(d.doc_type)}>Upload a new one</button>
             </DocCard>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            {!has('aadhaar') && <Button variant="secondary" onClick={() => setAdding('aadhaar')}><Plus className="size-4" /> Add Aadhaar</Button>}
+            {!has('student_id') && !has('employee_id') && (
+              <>
+                <Button variant="secondary" onClick={() => setAdding('student_id')}><Plus className="size-4" /> Add student ID</Button>
+                <Button variant="secondary" onClick={() => setAdding('employee_id')}><Plus className="size-4" /> Add employee ID</Button>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+      <Modal open={adding !== null} onClose={() => setAdding(null)} title={adding ? `Add ${DOC_LABEL[adding]}` : ''}>
+        {adding && <DocumentForm tenantId={tenantId} type={adding} onCancel={() => setAdding(null)} onDone={() => { setAdding(null); void reload() }} />}
+      </Modal>
+    </Card>
+  )
+}
+
+/** Signed in with a PIN: documents can be added, and only show as received. Details and photos stay hidden. */
+export function MyDocumentsWithPin({ tenantId }: { tenantId: string }) {
+  const [adding, setAdding] = useState<DocType | null>(null)
+  const { data, error, loading, reload } = useAsync(listMyDocumentStatus, [])
+  const has = (t: DocType) => data?.some((d) => d.doc_type === t)
+  return (
+    <Card className="p-4">
+      <h2 className="font-semibold">ID documents</h2>
+      <p className="mt-1 text-sm text-slate-600">Add your Aadhaar and your student or employee ID card. Only your landlord can open them. To keep them safe, the photos are not shown here again.</p>
+      {loading && !data && <Spinner />}
+      {error && <ErrorBanner message={error} onRetry={reload} />}
+      {data && (
+        <div className="mt-3 space-y-3">
+          {data.map((d) => (
+            <div key={d.id} className="rounded-lg border border-slate-200 p-3 text-sm">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="flex items-center gap-2 font-semibold"><IdCard className="size-4 text-slate-500" aria-hidden /> {DOC_LABEL[d.doc_type]}</span>
+                <DocStatusBadge status={d.status} />
+              </div>
+              <p className="mt-1 text-slate-600">Added {formatDateTime(d.created_at)}{d.added_by_landlord ? ' by landlord' : ''}</p>
+              {d.status === 'rejected' && d.review_note && <p className="mt-1 text-red-700">Landlord's note: {d.review_note}</p>}
+              <button type="button" className="mt-2 text-brand-700 underline" onClick={() => setAdding(d.doc_type)}>Upload a new one</button>
+            </div>
           ))}
           <div className="flex flex-wrap gap-2">
             {!has('aadhaar') && <Button variant="secondary" onClick={() => setAdding('aadhaar')}><Plus className="size-4" /> Add Aadhaar</Button>}

@@ -97,5 +97,5 @@ select test.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid 
 select test.ok((select count(*) = 0 from pg_proc p join pg_namespace n on n.oid = p.pronamespace
                  where n.nspname = 'public' and has_function_privilege('anon', p.oid, 'execute')
                    and p.proname not in ('get_invitation_preview', 'get_manager_invitation_preview')),
-  'Security review: anonymous users can call only the two invite previews');
+  'Security review: signed-out visitors can call only the two invite previews');
 \echo 'All Phase 5 database tests passed.'

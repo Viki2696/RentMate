@@ -6,17 +6,18 @@ import { useAuth } from '../../../auth/AuthProvider'
 import { useAsync } from '../../../lib/useAsync'
 import { friendlyError } from '../../../lib/errors'
 import { formatDate, formatDateTime, formatMoney } from '../../../lib/format'
+import { listTenantsWithPin, tenantAddress } from '../../../services/tenantPins'
 import { getReminderCandidates, logReminder, whatsappNumber, type ReminderCandidate } from '../../../services/reports'
 import { Badge, Button, Card, EmptyState, ErrorBanner, Select, Spinner } from '../../../components/ui'
 
-export function reminderText(c: ReminderCandidate, landlordName: string): string {
+export function reminderText(c: ReminderCandidate & { hasPin?: boolean }, landlordName: string): string {
   const first = c.full_name.split(' ')[0]
   const where = c.unit_label ? ` for ${c.property_name ?? ''} ${c.unit_label}`.replace('  ', ' ') : ''
   const overdue = Number(c.overdue_amount) > 0
   const line = overdue
     ? `${formatMoney(c.amount_due)} is due${where}, including ${formatMoney(c.overdue_amount)} that was due on ${formatDate(c.oldest_due_date)}.`
     : `${formatMoney(c.amount_due)} is due${where} on ${formatDate(c.next_due_date ?? c.oldest_due_date)}.`
-  return `Hello ${first}, a friendly reminder from ${landlordName || 'your landlord'}: ${line} Please pay at your earliest convenience and let me know once done. Thank you!`
+  return `Hello ${first}, a friendly reminder from ${landlordName || 'your landlord'}: ${line} Please pay at your earliest convenience and let me know once done.${c.hasPin ? ` See your bill or send your payment screenshot at ${tenantAddress()} with your mobile number and PIN.` : ''} Thank you!`
 }
 
 /** Tenants to remind: unpaid now or due soon. RentMate prepares the message; you send it from your phone. */
@@ -25,9 +26,12 @@ export function RemindersTab() {
   const [days, setDays] = useState(3)
   const [msg, setMsg] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
-  const { data, error, loading, reload } = useAsync(() => getReminderCandidates(days), [days])
+  const { data, error, loading, reload } = useAsync(async () => {
+    const [list, pins] = await Promise.all([getReminderCandidates(days), listTenantsWithPin()])
+    return list.map((c) => ({ ...c, hasPin: pins.has(c.tenant_id) }))
+  }, [days])
 
-  async function send(c: ReminderCandidate, channel: 'whatsapp' | 'copied') {
+  async function send(c: ReminderCandidate & { hasPin: boolean }, channel: 'whatsapp' | 'copied') {
     setMsg(null)
     const text = reminderText(c, landlordName(profile))
     try {

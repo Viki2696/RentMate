@@ -1,14 +1,14 @@
 import type React from 'react'
 import { createBrowserRouter } from 'react-router'
-import { Building2, FileBarChart, Home, LayoutDashboard, Receipt, Settings as SettingsIcon, User, Users, Wallet, Wrench } from 'lucide-react'
+import { Bell, Building2, FileBarChart, Home, LayoutDashboard, Receipt, Settings as SettingsIcon, User, Users, Wallet, Wrench } from 'lucide-react'
 import { AppShell, type NavItem } from './components/layout/AppShell'
 import { RedirectIfSignedIn, RequireRole } from './auth/guards'
-import RootRedirect from './auth/RootRedirect'
 import Login from './pages/auth/Login'
 import Signup from './pages/auth/Signup'
 import ForgotPassword from './pages/auth/ForgotPassword'
 import ResetPassword from './pages/auth/ResetPassword'
 import AcceptInvite from './pages/auth/AcceptInvite'
+import TenantSignIn from './pages/tenant/TenantSignIn'
 
 // Code-split each screen so phones download only what they open.
 const page = (load: () => Promise<{ default: React.ComponentType }>) => async () => ({ Component: (await load()).default })
@@ -20,6 +20,7 @@ const landlordNav: NavItem[] = [
   { to: '/app/tenants', label: 'Tenants', icon: Users },
   { to: '/app/payments', label: 'Payments & bills', icon: Wallet },
   { to: '/app/maintenance', label: 'Maintenance', icon: Wrench },
+  { to: '/app/alerts', label: 'Alerts', icon: Bell },
   { to: '/app/reports', label: 'Reports', icon: FileBarChart },
   { to: '/app/settings', label: 'Settings', icon: SettingsIcon },
 ]
@@ -36,7 +37,7 @@ const tenantNav: NavItem[] = [
 ]
 
 export const router = createBrowserRouter([
-  { path: '/', element: <RootRedirect /> },
+  { path: '/', element: <TenantSignIn /> },
   {
     element: <RedirectIfSignedIn />,
     children: [
@@ -68,6 +69,7 @@ export const router = createBrowserRouter([
           { path: 'maintenance/:ticketId', lazy: page(() => import('./pages/landlord/maintenance/TicketDetail')) },
           { path: 'reports', lazy: page(() => import('./pages/landlord/Reports')) },
           { path: 'settings', lazy: page(() => import('./pages/landlord/Settings')) },
+          { path: 'alerts', lazy: page(() => import('./pages/landlord/Alerts')) },
           { path: 'managers', lazy: page(() => import('./pages/landlord/Managers')) },
           { path: 'landlords', lazy: page(() => import('./pages/landlord/Landlords')) },
         ],
