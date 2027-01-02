@@ -2,7 +2,7 @@ import { supabase } from '../lib/supabase'
 import { env } from '../lib/env'
 import { unwrap } from '../lib/errors'
 
-export type AlertKind = 'payment_proof' | 'request' | 'document' | 'receipt' | 'contact' | 'link'
+export type AlertKind = 'payment_proof' | 'request' | 'document' | 'receipt' | 'contact' | 'sign_in'
 export interface LandlordAlert { id: string; tenant_id: string; kind: AlertKind; title: string; body: string; link: string; created_at: string }
 
 export async function listAlerts(limit = 100): Promise<LandlordAlert[]> {

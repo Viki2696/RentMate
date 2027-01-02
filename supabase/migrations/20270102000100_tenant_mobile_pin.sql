@@ -1,59 +1,75 @@
--- RentMate update (2027-01-02), requested by the owner: tenants use RentMate without a login.
---   1. Private link + PIN. The landlord shares a link with each tenant; the tenant chooses a
---      4-digit PIN the first time and that phone is remembered.
+-- RentMate update (2027-01-02), requested by the owner: tenants use RentMate without an email login.
+--   1. Mobile number + PIN. Every tenant uses the same short address. The landlord gives each tenant
+--      a first 6-digit PIN; the tenant replaces it with their own, and that phone is remembered.
 --   2. Alerts. The landlord (and their managers) get an alert for each thing a tenant does, in the
 --      app and, once switched on, on their phone.
 --
--- Security model of the link:
---   * The link carries a 244-bit random token; only its SHA-256 hash is stored. The PIN is stored
---     only as a bcrypt hash. No app user can read either table.
---   * The phone first gets an anonymous Supabase session, which can see nothing. open_tenant_link()
---     checks the token and PIN and ties that one session to that one tenant.
+-- Security model of the PIN:
+--   * Nobody gets in by knowing the address or a mobile number: a PIN has to come from the landlord
+--     first. PINs are stored only as bcrypt hashes, and no app user can read the tables.
+--   * The phone first gets an anonymous Supabase session, which can see nothing. tenant_sign_in()
+--     checks number and PIN and ties that one session to that one tenant.
 --   * Access then goes through my_tenant_id(), the helper every tenant policy and function already
---     uses, so a link session can reach exactly what that tenant's own login could, except ID
+--     uses, so a PIN session can reach exactly what that tenant's own login could, except ID
 --     documents: those can be added but not read back.
---   * Five wrong PINs lock the tenant's links until the landlord resets the PIN.
+--   * Wrong PINs: 15 minutes' pause after each 5, and after 15 locked until the landlord gives a new
+--     PIN. A number nobody has gets exactly the same answers, so the page never tells who is a tenant.
 
 create extension if not exists pgcrypto with schema extensions;
 
 -- ---------------------------------------------------------------------------
 -- 1. Tables. No grants and no policies: reached only through the functions below.
 -- ---------------------------------------------------------------------------
-create table public.tenant_links (
-  tenant_id        uuid primary key references public.tenants (id) on delete cascade,
-  owner_id         uuid not null references public.profiles (id),
-  pin_hash         text,
-  pin_set_at       timestamptz,
-  failed_attempts  smallint not null default 0,
-  locked_at        timestamptz,
-  last_opened_at   timestamptz,
-  created_at       timestamptz not null default now()
+create table public.tenant_pins (
+  tenant_id     uuid primary key references public.tenants (id) on delete cascade,
+  owner_id      uuid not null references public.profiles (id),
+  pin_hash      text not null,
+  -- The landlord's first PIN works for 7 days and only to choose an own one.
+  chosen_at     timestamptz,
+  expires_at    timestamptz default now() + interval '7 days',
+  failed        smallint not null default 0,
+  paused_until  timestamptz,
+  last_used_at  timestamptz,
+  created_at    timestamptz not null default now()
 );
 
--- Only hashes are kept, so a link cannot be shown again: each share makes another link to the same
--- tenant, with the same PIN. Earlier ones keep working until a PIN reset or cancel.
-create table public.tenant_link_tokens (
-  token_hash  text primary key,
-  tenant_id   uuid not null references public.tenant_links (tenant_id) on delete cascade,
+-- Wrong tries for numbers that belong to nobody, so that they are answered the same way.
+create table public.tenant_pin_unknown (
+  phone_hash    text primary key,
+  failed        smallint not null default 0,
+  paused_until  timestamptz,
+  created_at    timestamptz not null default now()
+);
+
+-- Wrong tries per visiting phone, whatever numbers it tries.
+create table public.tenant_pin_tries (
+  user_id  uuid primary key references auth.users (id) on delete cascade,
+  failed   smallint not null default 0
+);
+
+-- How many first PINs one landlord made for one number lately (see issue_tenant_pin).
+create table public.tenant_pin_issues (
+  owner_id    uuid not null references public.profiles (id),
+  phone_hash  text not null,
   created_at  timestamptz not null default now()
 );
-create index tenant_link_tokens_tenant_idx on public.tenant_link_tokens (tenant_id, created_at desc);
+create index tenant_pin_issues_idx on public.tenant_pin_issues (owner_id, phone_hash, created_at);
 
 -- One row per remembered phone.
-create table public.tenant_link_sessions (
+create table public.tenant_phones (
   user_id     uuid primary key references auth.users (id) on delete cascade,
   tenant_id   uuid not null references public.tenants (id) on delete cascade,
   created_at  timestamptz not null default now(),
   expires_at  timestamptz not null default now() + interval '180 days',
   revoked_at  timestamptz
 );
-create index tenant_link_sessions_tenant_idx on public.tenant_link_sessions (tenant_id);
+create index tenant_phones_tenant_idx on public.tenant_phones (tenant_id);
 
 create table public.landlord_alerts (
   id          uuid primary key default gen_random_uuid(),
   owner_id    uuid not null references public.profiles (id),
   tenant_id   uuid not null references public.tenants (id) on delete cascade,
-  kind        text not null check (kind in ('payment_proof', 'request', 'document', 'receipt', 'contact', 'link')),
+  kind        text not null check (kind in ('payment_proof', 'request', 'document', 'receipt', 'contact', 'sign_in')),
   title       text not null,
   body        text not null default '',
   link        text not null,
@@ -88,14 +104,16 @@ create table public.push_config (
   private_key   text not null
 );
 
-alter table public.tenant_links enable row level security;
-alter table public.tenant_link_tokens enable row level security;
-alter table public.tenant_link_sessions enable row level security;
+alter table public.tenant_pins enable row level security;
+alter table public.tenant_pin_unknown enable row level security;
+alter table public.tenant_pin_tries enable row level security;
+alter table public.tenant_pin_issues enable row level security;
+alter table public.tenant_phones enable row level security;
 alter table public.landlord_alerts enable row level security;
 alter table public.alert_reads enable row level security;
 alter table public.push_subscriptions enable row level security;
 alter table public.push_config enable row level security;
-revoke all on public.tenant_links, public.tenant_link_tokens, public.tenant_link_sessions, public.landlord_alerts,
+revoke all on public.tenant_pins, public.tenant_pin_unknown, public.tenant_pin_tries, public.tenant_pin_issues, public.tenant_phones, public.landlord_alerts,
   public.alert_reads, public.push_subscriptions, public.push_config from anon, authenticated;
 
 create policy landlord_alerts_select on public.landlord_alerts for select to authenticated
@@ -103,10 +121,10 @@ create policy landlord_alerts_select on public.landlord_alerts for select to aut
 grant select on public.landlord_alerts to authenticated;
 
 -- ---------------------------------------------------------------------------
--- 2. Who the link belongs to
+-- 2. Who the PIN belongs to
 -- ---------------------------------------------------------------------------
--- The link works before the first room is assigned and while living there, not after moving out.
-create or replace function public.tenant_link_allowed(p_tenant_id uuid)
+-- The PIN works before the first room is assigned and while living there, not after moving out.
+create or replace function public.tenant_pin_allowed(p_tenant_id uuid)
 returns boolean
 language sql
 stable
@@ -119,16 +137,16 @@ as $$
 $$;
 
 -- The tenant this phone was let in for, if that is still valid.
-create or replace function public.my_link_tenant_id()
+create or replace function public.my_pin_tenant_id()
 returns uuid
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select s.tenant_id from public.tenant_link_sessions s
+  select s.tenant_id from public.tenant_phones s
    where s.user_id = auth.uid() and s.revoked_at is null and s.expires_at > now()
-     and public.tenant_link_allowed(s.tenant_id);
+     and public.tenant_pin_allowed(s.tenant_id);
 $$;
 
 create or replace function public.my_tenant_id()
@@ -140,24 +158,24 @@ set search_path = ''
 as $$
   select coalesce(
     (select t.id from public.tenants t where t.auth_user_id = auth.uid() and t.login_status = 'approved'),
-    public.my_link_tenant_id());
+    public.my_pin_tenant_id());
 $$;
 
 drop policy tenants_self_select on public.tenants;
 create policy tenants_self_select on public.tenants for select to authenticated
-  using (auth_user_id = (select auth.uid()) or id = (select public.my_link_tenant_id()));
+  using (auth_user_id = (select auth.uid()) or id = (select public.my_pin_tenant_id()));
 
--- Link sessions can add ID documents but never read them back (neither details nor photos).
+-- PIN sessions can add ID documents but never read them back (neither details nor photos).
 drop policy tenant_documents_select on public.tenant_documents;
 create policy tenant_documents_select on public.tenant_documents for select to authenticated
   using (owner_id = (select public.acting_owner_id())
-         or (tenant_id = (select public.my_tenant_id()) and (select public.my_link_tenant_id()) is null));
+         or (tenant_id = (select public.my_tenant_id()) and (select public.my_pin_tenant_id()) is null));
 drop policy "tenant documents: tenant and landlord view" on storage.objects;
 create policy "tenant documents: tenant and landlord view" on storage.objects for select to authenticated
   using (bucket_id = 'tenant-documents' and public.can_view_proof_folder(public.ticket_id_from_path(name))
-         and (select public.my_link_tenant_id()) is null);
+         and (select public.my_pin_tenant_id()) is null);
 
--- What a tenant on a link sees instead: which documents are in, and whether they were accepted.
+-- What a tenant with a PIN sees instead: which documents are in, and whether they were accepted.
 create or replace function public.my_document_status()
 returns table (id uuid, doc_type text, status text, review_note text, added_by_landlord boolean, created_at timestamptz)
 language sql
@@ -181,7 +199,7 @@ as $$
   select distinct p.id, p.full_name, p.phone
     from public.tenants t
     join public.profiles p on p.id = t.owner_id
-   where t.auth_user_id = auth.uid() or t.id = public.my_link_tenant_id()
+   where t.auth_user_id = auth.uid() or t.id = public.my_pin_tenant_id()
   union
   select p.id, p.full_name, p.phone
     from public.profiles p
@@ -295,7 +313,7 @@ security definer
 set search_path = ''
 as $$
   insert into public.landlord_alerts (owner_id, tenant_id, kind, title, body, link)
-  select t.owner_id, t.id, p_kind, t.full_name || ' ' || p_what, left(coalesce(p_body, ''), 200), p_link
+  select t.owner_id, t.id, p_kind, t.full_name || case when p_what like '''%' then '' else ' ' end || p_what, left(coalesce(p_body, ''), 200), p_link
     from public.tenants t where t.id = p_tenant_id;
 $$;
 
@@ -436,9 +454,9 @@ end;
 $$;
 
 -- ---------------------------------------------------------------------------
--- 4. The landlord's side of the link
+-- 4. The landlord gives and takes back PINs
 -- ---------------------------------------------------------------------------
-create or replace function public.owned_link_tenant(p_tenant_id uuid)
+create or replace function public.owned_pin_tenant(p_tenant_id uuid)
 returns public.tenants
 language plpgsql
 security definer
@@ -456,54 +474,87 @@ begin
 end;
 $$;
 
--- Returns the secret part of a new link. With p_reset, the old PIN, links and phones stop working.
-create or replace function public.share_tenant_link(p_tenant_id uuid, p_reset boolean default false)
+-- 98765 43210, +91 98765 43210 and 098765 43210 are the same mobile number. Null if it is not one.
+create or replace function public.phone_key(p_phone text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when d ~ '^91[0-9]{10}$' then right(d, 10) when d ~ '^0[0-9]{10}$' then right(d, 10)
+              when char_length(d) between 10 and 15 then d end
+    from (select regexp_replace(coalesce(p_phone, ''), '[^0-9]', '', 'g') as d) x;
+$$;
+create index tenants_phone_key_idx on public.tenants (public.phone_key(phone));
+
+-- The PINs people try first: 111111, 121212, 123123, 112233, 123456, 654321, part of the own number.
+create or replace function public.is_weak_pin(p_pin text, p_phone text)
+returns boolean
+language sql
+immutable
+set search_path = ''
+as $$
+  select p_pin ~ '^(.)\1{5}$' or p_pin ~ '^(..)\1\1$' or p_pin ~ '^(...)\1$' or p_pin ~ '^(.)\1(.)\2(.)\3$'
+      or strpos('01234567890', p_pin) > 0 or strpos('09876543210', p_pin) > 0
+      or strpos(coalesce(public.phone_key(p_phone), ''), p_pin) > 0;
+$$;
+
+-- Gives the tenant a first PIN and returns it, once. Any earlier PIN and remembered phone stops working.
+create or replace function public.issue_tenant_pin(p_tenant_id uuid)
 returns text
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  t public.tenants := public.owned_link_tenant(p_tenant_id);
-  v_token text := replace(gen_random_uuid()::text || gen_random_uuid()::text, '-', '');
+  t public.tenants := public.owned_pin_tenant(p_tenant_id);
+  v_hash text := public.hash_invite_token(public.phone_key(t.phone));
+  v_pin text;
 begin
-  if not public.tenant_link_allowed(t.id) then
-    raise exception 'This tenant has moved out or is archived, so a link cannot be shared' using errcode = 'P0001';
+  if not public.tenant_pin_allowed(t.id) then
+    raise exception 'This tenant has moved out or is archived, so a PIN cannot be given' using errcode = 'P0001';
   end if;
-  if p_reset then
-    delete from public.tenant_links where tenant_id = t.id;
-    update public.tenant_link_sessions set revoked_at = now() where tenant_id = t.id and revoked_at is null;
+  if v_hash is null then
+    raise exception 'Add the tenant''s full mobile number first. They sign in with it.' using errcode = '22023';
   end if;
-  insert into public.tenant_links (tenant_id, owner_id) values (t.id, t.owner_id) on conflict (tenant_id) do nothing;
-  insert into public.tenant_link_tokens (token_hash, tenant_id) values (public.hash_invite_token(v_token), t.id);
-  -- Keep the newest 20 (well over a year of monthly reminders).
-  delete from public.tenant_link_tokens k where k.tenant_id = t.id and k.token_hash not in (
-    select x.token_hash from public.tenant_link_tokens x where x.tenant_id = t.id
-     order by x.created_at desc, (x.token_hash = public.hash_invite_token(v_token)) desc limit 20);
+  -- Two landlords can have a tenant with the same number. The limit keeps one of them from trying out
+  -- PINs until one also matches the other's tenant.
+  if (select count(*) from public.tenant_pin_issues i where i.owner_id = t.owner_id and i.phone_hash = v_hash and i.created_at > now() - interval '1 day') >= 10 then
+    raise exception 'Too many new PINs for this number today. Try again tomorrow.' using errcode = 'P0001';
+  end if;
+  insert into public.tenant_pin_issues (owner_id, phone_hash) values (t.owner_id, v_hash);
+  loop
+    v_pin := lpad(((('x' || encode(extensions.gen_random_bytes(4), 'hex'))::bit(32)::bigint) % 1000000)::text, 6, '0');
+    exit when not public.is_weak_pin(v_pin, t.phone);
+  end loop;
+  delete from public.tenant_pins where tenant_id = t.id;
+  update public.tenant_phones set revoked_at = now() where tenant_id = t.id and revoked_at is null;
+  insert into public.tenant_pins (tenant_id, owner_id, pin_hash)
+  values (t.id, t.owner_id, extensions.crypt(v_pin, extensions.gen_salt('bf', 10)));
   insert into public.audit_logs (owner_id, actor_id, action, entity_type, entity_id)
-  values (t.owner_id, auth.uid(), case when p_reset then 'reset' else 'share' end, 'tenant_links', t.id);
-  return v_token;
+  values (t.owner_id, auth.uid(), 'issue', 'tenant_pins', t.id);
+  return v_pin;
 end;
 $$;
 
-create or replace function public.cancel_tenant_link(p_tenant_id uuid)
+create or replace function public.cancel_tenant_pin(p_tenant_id uuid)
 returns void
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  t public.tenants := public.owned_link_tenant(p_tenant_id);
+  t public.tenants := public.owned_pin_tenant(p_tenant_id);
 begin
-  delete from public.tenant_links where tenant_id = t.id;
-  update public.tenant_link_sessions set revoked_at = now() where tenant_id = t.id and revoked_at is null;
+  delete from public.tenant_pins where tenant_id = t.id;
+  update public.tenant_phones set revoked_at = now() where tenant_id = t.id and revoked_at is null;
   insert into public.audit_logs (owner_id, actor_id, action, entity_type, entity_id)
-  values (t.owner_id, auth.uid(), 'cancel', 'tenant_links', t.id);
+  values (t.owner_id, auth.uid(), 'cancel', 'tenant_pins', t.id);
 end;
 $$;
 
--- What the tenant's page shows about the link (never the link or PIN).
-create or replace function public.tenant_link_status(p_tenant_id uuid)
+-- What the tenant's page shows about it (never the PIN).
+create or replace function public.tenant_pin_status(p_tenant_id uuid)
 returns jsonb
 language sql
 stable
@@ -511,102 +562,160 @@ security definer
 set search_path = ''
 as $$
   select jsonb_build_object(
-    'allowed', public.tenant_link_allowed(t.id), 'shared', l.tenant_id is not null, 'pin_set', l.pin_hash is not null,
-    'locked', l.locked_at is not null, 'last_opened_at', l.last_opened_at,
-    'phones', (select count(*) from public.tenant_link_sessions s where s.tenant_id = t.id and s.revoked_at is null and s.expires_at > now()))
-    from public.tenants t left join public.tenant_links l on l.tenant_id = t.id
+    'allowed', public.tenant_pin_allowed(t.id), 'phone_ok', public.phone_key(t.phone) is not null,
+    'state', case when n.tenant_id is null then 'none' when n.failed >= 15 then 'locked' when n.chosen_at is not null then 'in_use'
+                  when n.expires_at < now() then 'expired' else 'sent' end,
+    'last_used_at', n.last_used_at,
+    'phones', (select count(*) from public.tenant_phones s where s.tenant_id = t.id and s.revoked_at is null and s.expires_at > now()))
+    from public.tenants t left join public.tenant_pins n on n.tenant_id = t.id
    where t.id = p_tenant_id and t.owner_id = public.acting_owner_id();
 $$;
 
--- ---------------------------------------------------------------------------
--- 5. The tenant's side of the link
--- ---------------------------------------------------------------------------
--- A link nobody has opened stops after 30 days; once a PIN is set it has no end date.
-create or replace function public.find_tenant_link(p_token text)
-returns uuid
+-- Tenants who can open the address right now, for the reminder messages.
+create or replace function public.tenants_with_pin()
+returns setof uuid
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select l.tenant_id from public.tenant_link_tokens k join public.tenant_links l on l.tenant_id = k.tenant_id
-   where k.token_hash = public.hash_invite_token(p_token)
-     and (l.pin_hash is not null or k.created_at > now() - interval '30 days')
-     and public.tenant_link_allowed(l.tenant_id);
+  select n.tenant_id from public.tenant_pins n
+   where n.owner_id = public.acting_owner_id() and n.chosen_at is not null and public.tenant_pin_allowed(n.tenant_id);
 $$;
 
--- Before the PIN: needs the secret link, and reveals only first name, landlord's name and the next step.
--- 'open' means this phone is already remembered for this tenant, so no PIN is needed.
-create or replace function public.tenant_link_preview(p_token text)
-returns table (state text, tenant_first_name text, landlord_name text)
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select case when l.tenant_id = public.my_link_tenant_id() then 'open' when l.locked_at is not null then 'locked' when l.pin_hash is null then 'choose_pin' else 'enter_pin' end,
-         split_part(btrim(t.full_name), ' ', 1), p.full_name
-    from public.tenant_links l join public.tenants t on t.id = l.tenant_id join public.profiles p on p.id = t.owner_id
-   where l.tenant_id = public.find_tenant_link(p_token);
-$$;
-
--- Checks link and PIN for the calling anonymous session. The answer is a value and not an error,
--- because an error would also undo the count of wrong PINs.
-create or replace function public.open_tenant_link(p_token text, p_pin text)
+-- ---------------------------------------------------------------------------
+-- 5. The tenant signs in
+-- ---------------------------------------------------------------------------
+-- Checks number and PIN for the calling anonymous session. Answers:
+--   wrong, paused, locked   the same whether or not the number belongs to anyone
+--   choose                  the PIN fits more than one room (same number, several tenancies); call again with one
+--   new_pin                 right, but this is the landlord's first PIN; call again with an own PIN
+--   weak, same, format      the own PIN is not acceptable
+--   ok                      this phone is in
+-- The answer is a value and not an error, because an error would also undo the count of wrong tries.
+create or replace function public.tenant_sign_in(p_phone text, p_pin text, p_tenant_id uuid default null, p_new_pin text default null)
 returns jsonb
 language plpgsql
 security definer
 set search_path = ''
 as $$
 declare
-  v_max constant int := 5;
-  v_tenant uuid := public.find_tenant_link(p_token);
-  l public.tenant_links%rowtype;
-  v_new boolean;
+  v_key text := public.phone_key(p_phone);
+  n public.tenant_pins%rowtype;
+  u public.tenant_pin_unknown%rowtype;
+  v_known boolean := false;
+  v_free boolean := false;   -- some record still accepts tries
+  v_paused boolean := false; -- some record accepts tries again later
+  v_match uuid[] := '{}';
+  v_tenant uuid;
 begin
-  if not exists (select 1 from auth.users u where u.id = auth.uid() and u.is_anonymous)
+  if not exists (select 1 from auth.users x where x.id = auth.uid() and x.is_anonymous)
      or exists (select 1 from public.profiles p where p.id = auth.uid()) then
-    raise exception 'Open the link again' using errcode = '42501';
+    raise exception 'Close the page and open it again' using errcode = '42501';
   end if;
-  -- The lock makes guesses wait for each other, so many at once still count one by one.
-  select * into l from public.tenant_links x where x.tenant_id = v_tenant for update;
-  if not found then
-    return jsonb_build_object('status', 'invalid');
-  end if;
-  if l.locked_at is not null then
-    return jsonb_build_object('status', 'locked');
-  end if;
-  if coalesce(p_pin, '') !~ '^[0-9]{4}$' then
+  if v_key is null or coalesce(p_pin, '') !~ '^[0-9]{6}$' then
     return jsonb_build_object('status', 'format');
   end if;
-
-  v_new := l.pin_hash is null;
-  if v_new then
-    -- 1111, 1234, 4321 and the like are the first guesses anyone makes.
-    if p_pin ~ '^(.)\1{3}$' or strpos('01234567890', p_pin) > 0 or strpos('09876543210', p_pin) > 0 then
-      return jsonb_build_object('status', 'weak');
-    end if;
-    update public.tenant_links
-       set pin_hash = extensions.crypt(p_pin, extensions.gen_salt('bf', 10)), pin_set_at = now()
-     where tenant_id = v_tenant;
-  elsif extensions.crypt(p_pin, l.pin_hash) <> l.pin_hash then
-    update public.tenant_links
-       set failed_attempts = l.failed_attempts + 1, locked_at = case when l.failed_attempts + 1 >= v_max then now() end
-     where tenant_id = v_tenant;
-    if l.failed_attempts + 1 >= v_max then
-      perform public.add_landlord_alert(v_tenant, 'link', 'is locked out of their link',
-        'Wrong PIN 5 times. Reset the PIN to send a new link.', '/app/tenants/' || v_tenant);
-      return jsonb_build_object('status', 'locked');
-    end if;
-    return jsonb_build_object('status', 'wrong', 'left', v_max - l.failed_attempts - 1);
+  insert into public.tenant_pin_tries (user_id) values (auth.uid()) on conflict do nothing;
+  if (select t.failed from public.tenant_pin_tries t where t.user_id = auth.uid() for update) >= 10 then
+    return jsonb_build_object('status', 'paused');
   end if;
 
-  update public.tenant_links set failed_attempts = 0, last_opened_at = now() where tenant_id = v_tenant;
+  -- The locks make tries wait for each other, so many at once still count one by one.
+  for n in
+    select x.* from public.tenant_pins x join public.tenants t on t.id = x.tenant_id
+     where public.phone_key(t.phone) = v_key and (x.chosen_at is not null or x.expires_at > now())
+       and public.tenant_pin_allowed(x.tenant_id)
+     order by x.tenant_id for update of x
+  loop
+    v_known := true;
+    if n.failed >= 15 then
+      continue;
+    elsif n.paused_until > now() then
+      v_paused := true;
+    elsif extensions.crypt(p_pin, n.pin_hash) = n.pin_hash then
+      v_match := v_match || n.tenant_id;
+    else
+      v_free := true;
+    end if;
+  end loop;
+
+  if v_match = '{}' then
+    update public.tenant_pin_tries set failed = failed + 1 where user_id = auth.uid();
+    if v_known then
+      if v_free then
+        v_free := false;
+        for n in
+          update public.tenant_pins x
+             set failed = x.failed + 1, paused_until = case when (x.failed + 1) % 5 = 0 then now() + interval '15 minutes' end
+            from public.tenants t
+           where t.id = x.tenant_id and public.phone_key(t.phone) = v_key and (x.chosen_at is not null or x.expires_at > now())
+             and public.tenant_pin_allowed(x.tenant_id) and x.failed < 15 and (x.paused_until is null or x.paused_until <= now())
+          returning x.*
+        loop
+          if n.failed >= 15 then
+            perform public.add_landlord_alert(n.tenant_id, 'sign_in', 'is locked out',
+              'Wrong PIN 15 times. Give a new PIN on their page.', '/app/tenants/' || n.tenant_id);
+          elsif n.paused_until is not null then
+            v_paused := true;
+            if n.failed = 5 then
+              perform public.add_landlord_alert(n.tenant_id, 'sign_in', '''s PIN was typed wrong 5 times',
+                'If it was not them, no harm done: nobody got in.', '/app/tenants/' || n.tenant_id);
+            end if;
+          else
+            v_free := true;
+          end if;
+        end loop;
+      end if;
+    else
+      -- Nobody's number: same work, same counting, same answers.
+      perform extensions.crypt(p_pin, '$2a$10$abcdefghijklmnopqrstuuD2wuYTcT0Sv7ZcN2b1m4b9cVnGQm3yG');
+      insert into public.tenant_pin_unknown (phone_hash) values (public.hash_invite_token(v_key)) on conflict do nothing;
+      select * into u from public.tenant_pin_unknown x where x.phone_hash = public.hash_invite_token(v_key) for update;
+      if u.failed < 15 and (u.paused_until is null or u.paused_until <= now()) then
+        update public.tenant_pin_unknown x
+           set failed = x.failed + 1, paused_until = case when (x.failed + 1) % 5 = 0 then now() + interval '15 minutes' end
+         where x.phone_hash = u.phone_hash returning x.* into u;
+        v_free := u.failed < 15 and u.paused_until is null;
+      end if;
+      v_paused := u.failed < 15 and u.paused_until > now();
+    end if;
+    return jsonb_build_object('status', case when v_free then 'wrong' when v_paused then 'paused' else 'locked' end);
+  end if;
+
+  if p_tenant_id = any (v_match) then
+    v_tenant := p_tenant_id;
+  elsif cardinality(v_match) = 1 then
+    v_tenant := v_match[1];
+  else
+    return jsonb_build_object('status', 'choose', 'options', (
+      select jsonb_agg(jsonb_build_object('tenant_id', t.id, 'landlord', p.full_name, 'name', t.full_name, 'place',
+               (select pr.name || ' · ' || un.label from public.occupancies o join public.units un on un.id = o.unit_id
+                  join public.properties pr on pr.id = un.property_id where o.tenant_id = t.id and o.status = 'active' limit 1)) order by p.full_name, t.full_name)
+        from public.tenants t join public.profiles p on p.id = t.owner_id where t.id = any (v_match)));
+  end if;
+
+  select * into n from public.tenant_pins x where x.tenant_id = v_tenant;
+  if n.chosen_at is null then
+    if p_new_pin is null then
+      return jsonb_build_object('status', 'new_pin', 'first_name', (select split_part(btrim(t.full_name), ' ', 1) from public.tenants t where t.id = v_tenant));
+    elsif p_new_pin !~ '^[0-9]{6}$' then
+      return jsonb_build_object('status', 'format');
+    elsif p_new_pin = p_pin then
+      return jsonb_build_object('status', 'same');
+    elsif public.is_weak_pin(p_new_pin, p_phone) then
+      return jsonb_build_object('status', 'weak');
+    end if;
+    update public.tenant_pins set pin_hash = extensions.crypt(p_new_pin, extensions.gen_salt('bf', 10)), chosen_at = now(), expires_at = null
+     where tenant_id = v_tenant;
+  end if;
+
+  update public.tenant_pins set failed = 0, paused_until = null, last_used_at = now() where tenant_id = v_tenant;
   insert into public.profiles (id, role, full_name, access_status)
   select auth.uid(), 'tenant', t.full_name, 'approved' from public.tenants t where t.id = v_tenant;
-  insert into public.tenant_link_sessions (user_id, tenant_id) values (auth.uid(), v_tenant);
-  perform public.add_landlord_alert(v_tenant, 'link',
-    case when v_new then 'opened their link and chose a PIN' else 'opened their link on a phone' end, '', '/app/tenants/' || v_tenant);
+  insert into public.tenant_phones (user_id, tenant_id) values (auth.uid(), v_tenant);
+  perform public.add_landlord_alert(v_tenant, 'sign_in',
+    case when n.chosen_at is null then 'signed in and chose their own PIN' else 'signed in on a phone' end, '', '/app/tenants/' || v_tenant);
   return jsonb_build_object('status', 'ok');
 end;
 $$;
@@ -724,9 +833,9 @@ create trigger wake_phone_alerts after insert on public.landlord_alerts
   for each row execute function public.wake_phone_alerts();
 
 -- ---------------------------------------------------------------------------
--- 7. Deleting a tenant also removes their links, phones and alerts
+-- 7. Deleting a tenant also removes their PIN, phones and alerts
 -- ---------------------------------------------------------------------------
--- Every sign-in that acted as this tenant: their own login and each phone let in by a link.
+-- Every sign-in that acted as this tenant: their own login and each phone let in by a PIN.
 create or replace function public.tenant_user_ids(p_tenant_id uuid)
 returns uuid[]
 language sql
@@ -736,7 +845,7 @@ set search_path = ''
 as $$
   select coalesce(array_agg(x.id), '{}') from (
     select t.auth_user_id as id from public.tenants t where t.id = p_tenant_id and t.auth_user_id is not null
-    union select s.user_id from public.tenant_link_sessions s where s.tenant_id = p_tenant_id) x;
+    union select s.user_id from public.tenant_phones s where s.tenant_id = p_tenant_id) x;
 $$;
 
 create or replace function public.tenant_delete_preview(p_tenant_id uuid)
@@ -880,8 +989,8 @@ $$;
 -- ---------------------------------------------------------------------------
 -- 8. Housekeeping, every night
 -- ---------------------------------------------------------------------------
--- Phones that opened a link page but never got past the PIN leave an empty anonymous user behind.
-create or replace function public.tidy_link_leftovers()
+-- Visitors who never got past the PIN leave an empty anonymous user behind.
+create or replace function public.tidy_pin_leftovers()
 returns void
 language sql
 security definer
@@ -889,6 +998,8 @@ set search_path = ''
 as $$
   delete from auth.users u where u.is_anonymous and u.created_at < now() - interval '1 day'
      and not exists (select 1 from public.profiles p where p.id = u.id);
+  delete from public.tenant_pin_unknown where created_at < now() - interval '30 days';
+  delete from public.tenant_pin_issues where created_at < now() - interval '2 days';
   delete from public.landlord_alerts where created_at < now() - interval '1 year';
 $$;
 
@@ -896,7 +1007,7 @@ do $$
 begin
   if exists (select 1 from pg_available_extensions where name = 'pg_cron') then
     execute 'create extension if not exists pg_cron';
-    perform cron.schedule('rentmate-tidy-links', '15 20 * * *', 'select public.tidy_link_leftovers()');
+    perform cron.schedule('rentmate-tidy-pins', '15 20 * * *', 'select public.tidy_pin_leftovers()');
   end if;
   if exists (select 1 from pg_available_extensions where name = 'pg_net') then
     execute 'create extension if not exists pg_net';
@@ -909,22 +1020,22 @@ end $$;
 -- 9. Function permissions
 -- ---------------------------------------------------------------------------
 revoke execute on function
-  public.tenant_link_allowed(uuid), public.my_link_tenant_id(), public.my_document_status(),
+  public.tenant_pin_allowed(uuid), public.my_pin_tenant_id(), public.my_document_status(),
   public.rupees(numeric), public.add_landlord_alert(uuid, text, text, text, text), public.alert_on_payment_proof(), public.alert_on_document(),
   public.alert_on_ticket_event(), public.alert_on_contact_change(), public.note_receipt_download(uuid),
-  public.count_unseen_alerts(), public.mark_alerts_seen(), public.owned_link_tenant(uuid),
-  public.share_tenant_link(uuid, boolean), public.cancel_tenant_link(uuid), public.tenant_link_status(uuid),
-  public.find_tenant_link(text), public.tenant_link_preview(text), public.open_tenant_link(text, text),
+  public.count_unseen_alerts(), public.mark_alerts_seen(), public.owned_pin_tenant(uuid),
+  public.phone_key(text), public.is_weak_pin(text, text), public.issue_tenant_pin(uuid), public.cancel_tenant_pin(uuid),
+  public.tenant_pin_status(uuid), public.tenants_with_pin(), public.tenant_sign_in(text, text, uuid, text),
   public.save_push_subscription(text, text, text), public.remove_push_subscription(text), public.alert_recipients(uuid),
   public.push_setup(text, text, text, text), public.claim_push_batch(), public.drop_push_subscription(uuid),
-  public.wake_phone_alerts(), public.tenant_user_ids(uuid), public.tidy_link_leftovers()
+  public.wake_phone_alerts(), public.tenant_user_ids(uuid), public.tidy_pin_leftovers()
   from public, anon, authenticated;
 grant execute on function
-  public.my_link_tenant_id(), public.my_document_status(), public.note_receipt_download(uuid),
-  public.count_unseen_alerts(), public.mark_alerts_seen(), public.share_tenant_link(uuid, boolean),
-  public.cancel_tenant_link(uuid), public.tenant_link_status(uuid), public.open_tenant_link(text, text),
+  public.my_pin_tenant_id(), public.my_document_status(), public.note_receipt_download(uuid),
+  public.count_unseen_alerts(), public.mark_alerts_seen(), public.phone_key(text),
+  public.issue_tenant_pin(uuid), public.cancel_tenant_pin(uuid), public.tenant_pin_status(uuid), public.tenants_with_pin(),
+  public.tenant_sign_in(text, text, uuid, text),
   public.save_push_subscription(text, text, text), public.remove_push_subscription(text)
   to authenticated;
-grant execute on function public.tenant_link_preview(text) to anon, authenticated;
 grant execute on function public.push_setup(text, text, text, text), public.claim_push_batch(),
   public.drop_push_subscription(uuid) to service_role;

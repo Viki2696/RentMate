@@ -94,13 +94,15 @@ Checked on every test run: RLS enabled on every public table; anon has no table 
 - Shared room bills are kept when anyone else lived in the room that month or paid towards them. The deleted tenant's payments on those bills become a credit without a name, so balances do not move.
 - Photos: SQL cannot delete Storage files, so the function lists exactly the deleted tenant's files in `file_deletions`. The only Storage delete policy allows just those files, for someone who may delete tenants. Interrupted removals are retried when the Tenants page opens.
 
-## Private links and alerts (2027-01-02)
-- A link is `/t#<244-bit token>`; the part after `#` is never sent to a web server. Only the token's SHA-256 hash and a bcrypt hash of the PIN are stored, in tables no app user can read.
-- Opening a link uses a Supabase anonymous session, which alone has no profile and sees nothing. `open_tenant_link` checks token and PIN under a row lock and ties that session to one tenant in `tenant_link_sessions` (180 days). Everything else goes through `my_tenant_id()`, so a link session gets the tenant's own access and nothing more.
-- Five wrong PINs, counted per tenant across all links and phones, lock the link until the landlord resets it. A reset or cancel revokes every token and remembered phone at once. Move-out and archiving stop access immediately (`tenant_link_allowed`). A link nobody has opened stops after 30 days.
-- Whoever opens a new link first chooses the PIN; the landlord is alerted when that happens and can reset it.
-- ID documents: link sessions can upload, but the row and photo policies exclude them from reading; `my_document_status()` returns only type, status and the landlord's note.
-- `tenant_link_preview` is callable without a session; it needs the token and returns first name, landlord's name and the next step.
+## Tenant PIN sign-in and alerts (2027-01-02)
+- The address is public and the same for everyone; a mobile number is not a secret. What lets a tenant in is a PIN that only their landlord (or manager) can issue. Nobody can choose a PIN without first entering the landlord's.
+- First PINs are random, 6 digits, valid 7 days and only good for choosing an own PIN. PINs are stored as bcrypt hashes in `tenant_pins`, which no app user can read.
+- Signing in uses a Supabase anonymous session, which alone has no profile and sees nothing. `tenant_sign_in` checks number and PIN under row locks and ties that session to one tenant in `tenant_phones` (180 days). Everything else goes through `my_tenant_id()`, so the session gets the tenant's own access and nothing more.
+- Wrong PINs are counted per tenancy: a 15-minute pause after each 5, locked at 15 until the landlord issues a new PIN. One anonymous session stops after 10 wrong tries on any numbers, and Supabase limits anonymous sign-ins per IP address. Numbers that belong to nobody are counted in `tenant_pin_unknown` and get the same answers. Phones already signed in are not affected by a lock.
+- Known limit: someone who knows a tenant's number can lock new sign-ins for it by typing wrong PINs. They see nothing, and the landlord is alerted and can issue a new PIN.
+- The same number may exist under several landlords. A PIN opens only the tenancies it matches; a success never clears another tenancy's wrong tries, and a landlord can issue at most 10 PINs a day per number, so PINs cannot be tried out against another landlord's tenant.
+- A new PIN or stopping access revokes remembered phones at once. Move-out and archiving stop access immediately (`tenant_pin_allowed`).
+- ID documents: PIN sessions can upload, but the row and photo policies exclude them from reading; `my_document_status()` returns only type, status and the landlord's note.
 - Alerts are written by triggers and readable only by the landlord and active managers. Receipt-download alerts are reported by the tenant's browser.
 - Phone alerts: the Edge Function takes no input, uses the service role only for `push_setup`, `claim_push_batch` and `drop_push_subscription`, and sends messages encrypted for the one phone. Endpoints are limited to the browsers' push services. Signing out removes the phone.
 - Anonymous users that never got past the PIN are deleted nightly.

@@ -3,7 +3,7 @@ import { useAuth } from './AuthProvider'
 import { Spinner, ErrorBanner, Button } from '../components/ui'
 import { homeFor } from '../lib/roles'
 import { AccessWaiting } from './AccessWaiting'
-import { LinkEnded } from '../pages/tenant/TenantLink'
+import { SignedOutByLandlord } from '../pages/tenant/TenantSignIn'
 
 /**
  * Route guard. This only decides which screens to show; the real protection is
@@ -13,6 +13,8 @@ export function RequireRole({ role }: { role: 'landlord' | 'tenant' }) {
   const { session, profile, loading, profileError, signOut } = useAuth()
   const location = useLocation()
   if (loading) return <Spinner />
+  // A phone that has not got past the PIN counts as signed out.
+  if (role === 'tenant' && (!session || (!profile && !profileError && session.user.is_anonymous))) return <Navigate to="/" replace />
   if (!session) return <Navigate to="/login" replace state={{ from: location.pathname }} />
   if (!profile) {
     if (session.user.is_anonymous && !profileError) return <Navigate to="/login" replace />
@@ -28,7 +30,7 @@ export function RequireRole({ role }: { role: 'landlord' | 'tenant' }) {
   }
   // Managers work in the landlord area; the database limits them to their landlord's records.
   if ((profile.role === 'manager' ? 'landlord' : profile.role) !== role) return <Navigate to={homeFor(profile.role)} replace />
-  if (profile.private_link === 'ended') return <LinkEnded onSignOut={() => void signOut()} />
+  if (profile.pin_access === 'ended') return <SignedOutByLandlord onSignIn={() => void signOut()} />
   // The database decides access; this screen only explains it. (Missing values mean a database
   // without the approval update yet, which behaves as approved.)
   const status = profile.role === 'manager' ? (profile.manager?.active ? 'approved' : 'pending')

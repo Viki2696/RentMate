@@ -1,11 +1,13 @@
 # Changelog / implementation checklist
 
-## Private links for tenants, and alerts (built 2027-01-02, awaiting owner sign-off)
-- [x] Tenant page > Private link: share by WhatsApp; the tenant chooses a 4-digit PIN and needs no email or password; that phone is remembered (180 days)
-- [x] Five wrong PINs lock the link; landlord can reset the PIN or cancel the link; it ends at move-out; easy PINs (1234, 1111) are refused
-- [x] On the link: bills, receipts, payment screenshots, requests, contact details, ID upload (ID details and photos are never shown back)
-- [x] Rent reminders can carry the link
-- [x] Alerts page and bell for landlords and managers: payment screenshot, request, reply, document, receipt download, contact change, link opened or locked
+## Tenant sign-in with mobile number and PIN, and alerts (built 2027-01-02, awaiting owner sign-off)
+- [x] One short address for every tenant (the app's own address); they sign in with their mobile number and a 6-digit PIN, no email or password
+- [x] Only the landlord can let someone in: Tenant page > Give a PIN (first PIN, 7 days, sent by WhatsApp); the tenant then chooses an own PIN; that phone is remembered (180 days)
+- [x] Wrong PINs: 15 minutes' pause after each 5, locked after 15; the landlord can give a new PIN or stop access; it ends at move-out; easy PINs are refused
+- [x] The same number on several tenancies: each PIN opens its own; if one PIN fits several, the tenant picks the room
+- [x] With a PIN: bills, receipts, payment screenshots, requests, contact details, ID upload (ID details and photos are never shown back)
+- [x] Rent reminders mention the address for tenants who use a PIN
+- [x] Alerts page and bell for landlords and managers: payment screenshot, request, reply, document, receipt download, contact change, sign-in, wrong PINs, lock
 - [x] The same alerts on the landlord's phone while the app is closed (web push, Edge Function `phone-alerts`)
 - [ ] Hosted project: switch on "Allow anonymous sign-ins"; add the `phone-alerts` function
 

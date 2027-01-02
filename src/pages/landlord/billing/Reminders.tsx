@@ -6,45 +6,38 @@ import { useAuth } from '../../../auth/AuthProvider'
 import { useAsync } from '../../../lib/useAsync'
 import { friendlyError } from '../../../lib/errors'
 import { formatDate, formatDateTime, formatMoney } from '../../../lib/format'
-import { shareTenantLink } from '../../../services/tenantLinks'
-import { listTenantsWithLogin } from '../../../services/access'
+import { listTenantsWithPin, tenantAddress } from '../../../services/tenantPins'
 import { getReminderCandidates, logReminder, whatsappNumber, type ReminderCandidate } from '../../../services/reports'
 import { Badge, Button, Card, EmptyState, ErrorBanner, Select, Spinner } from '../../../components/ui'
 
-export function reminderText(c: ReminderCandidate, landlordName: string): string {
+export function reminderText(c: ReminderCandidate & { hasPin?: boolean }, landlordName: string): string {
   const first = c.full_name.split(' ')[0]
   const where = c.unit_label ? ` for ${c.property_name ?? ''} ${c.unit_label}`.replace('  ', ' ') : ''
   const overdue = Number(c.overdue_amount) > 0
   const line = overdue
     ? `${formatMoney(c.amount_due)} is due${where}, including ${formatMoney(c.overdue_amount)} that was due on ${formatDate(c.oldest_due_date)}.`
     : `${formatMoney(c.amount_due)} is due${where} on ${formatDate(c.next_due_date ?? c.oldest_due_date)}.`
-  return `Hello ${first}, a friendly reminder from ${landlordName || 'your landlord'}: ${line} Please pay at your earliest convenience and let me know once done. Thank you!`
+  return `Hello ${first}, a friendly reminder from ${landlordName || 'your landlord'}: ${line} Please pay at your earliest convenience and let me know once done.${c.hasPin ? ` See your bill or send your payment screenshot at ${tenantAddress()} with your mobile number and PIN.` : ''} Thank you!`
 }
 
 /** Tenants to remind: unpaid now or due soon. RentMate prepares the message; you send it from your phone. */
 export function RemindersTab() {
   const { profile } = useAuth()
   const [days, setDays] = useState(3)
-  const [withLink, setWithLink] = useState(true)
   const [msg, setMsg] = useState<string | null>(null)
   const [copied, setCopied] = useState<string | null>(null)
   const { data, error, loading, reload } = useAsync(async () => {
-    const [list, logins] = await Promise.all([getReminderCandidates(days), listTenantsWithLogin()])
-    return list.map((c) => ({ ...c, hasLogin: logins.has(c.tenant_id) }))
+    const [list, pins] = await Promise.all([getReminderCandidates(days), listTenantsWithPin()])
+    return list.map((c) => ({ ...c, hasPin: pins.has(c.tenant_id) }))
   }, [days])
 
-  async function send(c: ReminderCandidate & { hasLogin: boolean }, channel: 'whatsapp' | 'copied') {
+  async function send(c: ReminderCandidate & { hasPin: boolean }, channel: 'whatsapp' | 'copied') {
     setMsg(null)
-    // Phones only allow a new tab straight from the tap, so open it first and fill it in after.
-    const tab = channel === 'whatsapp' ? window.open('', '_blank') : null
+    const text = reminderText(c, landlordName(profile))
     try {
-      // Someone who has moved out can still owe money but no longer has a link: send the plain message.
-      const link = withLink && !c.hasLogin ? await shareTenantLink(c.tenant_id).catch(() => null) : null
-      const text = reminderText(c, landlordName(profile)) + (link ? `\n\nSee your bill and receipts, or send your payment screenshot, on your private link: ${link}` : '')
       if (channel === 'whatsapp') {
         const n = whatsappNumber(c.phone)
-        const url = `https://wa.me/${n ?? ''}?text=${encodeURIComponent(text)}`
-        if (tab) { tab.opener = null; tab.location.href = url } else window.location.href = url
+        window.open(`https://wa.me/${n ?? ''}?text=${encodeURIComponent(text)}`, '_blank', 'noopener')
       } else {
         await navigator.clipboard.writeText(text)
         setCopied(c.tenant_id)
@@ -52,7 +45,6 @@ export function RemindersTab() {
       await logReminder(c.tenant_id, channel, c.amount_due)
       await reload()
     } catch (e) {
-      tab?.close()
       setMsg(friendlyError(e))
     }
   }
@@ -67,9 +59,6 @@ export function RemindersTab() {
           </Select>
         </label>
       </div>
-      <label className="mb-4 flex items-center gap-2 text-sm text-slate-700">
-        <input type="checkbox" className="size-4" checked={withLink} onChange={(e) => setWithLink(e.target.checked)} /> Add each tenant's private link, so one tap shows the bill
-      </label>
       {msg && <div className="mb-3"><ErrorBanner message={msg} /></div>}
       {loading && !data && <Spinner />}
       {error && <ErrorBanner message={error} onRetry={reload} />}
@@ -88,7 +77,7 @@ export function RemindersTab() {
                   {Number(c.overdue_amount) > 0 ? <Badge tone="red">{formatMoney(c.overdue_amount)} overdue</Badge> : <Badge tone="amber">Due {formatDate(c.next_due_date)}</Badge>}
                 </div>
               </div>
-              <p className="mt-3 rounded-lg bg-slate-50 p-2 text-xs text-slate-700">{reminderText(c, landlordName(profile))}{withLink && !c.hasLogin && <span className="mt-1 block text-slate-500">+ their private link</span>}</p>
+              <p className="mt-3 rounded-lg bg-slate-50 p-2 text-xs text-slate-700">{reminderText(c, landlordName(profile))}</p>
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Button onClick={() => send(c, 'whatsapp')} disabled={!whatsappNumber(c.phone)}><MessageCircle className="size-4" /> WhatsApp</Button>
                 <Button variant="secondary" onClick={() => send(c, 'copied')}><Copy className="size-4" /> {copied === c.tenant_id ? 'Copied' : 'Copy message'}</Button>

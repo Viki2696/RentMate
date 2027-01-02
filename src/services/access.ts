@@ -32,9 +32,3 @@ export async function countPendingTenantLogins(): Promise<number> {
   if (error) throw error
   return count ?? 0
 }
-
-/** Tenants who sign in with their own email, so they need no private link. */
-export async function listTenantsWithLogin(): Promise<Set<string>> {
-  const rows = unwrap(await supabase.from('tenants').select('id').eq('login_status', 'approved')) as { id: string }[]
-  return new Set(rows.map((r) => r.id))
-}

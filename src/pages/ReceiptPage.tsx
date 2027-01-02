@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router'
 import { ChevronLeft, Printer } from 'lucide-react'
 import { useAuth } from '../auth/AuthProvider'
-import { noteReceiptDownload } from '../services/tenantLinks'
+import { noteReceiptDownload } from '../services/tenantPins'
 import { useAsync } from '../lib/useAsync'
 import { formatDate, formatDateTime, formatMoney } from '../lib/format'
 import { CHARGE_LABEL, formatPeriod, METHOD_LABEL, receiptNo } from '../lib/money'

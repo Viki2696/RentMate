@@ -204,8 +204,8 @@
     "refresh_token_reuse_interval": 10,
     // Allow/disallow new user signups to your project. Existing users can still sign in.
     "enable_signup": true,
-    // Needed by tenants' private links: a phone gets an anonymous session, which can see nothing
-    // until the link and PIN are checked. The hosted project has the same switch in the dashboard.
+    // Needed by tenants' mobile number and PIN sign-in: a phone gets an anonymous session, which can see nothing
+    // until number and PIN are checked. The hosted project has the same switch in the dashboard.
     "enable_anonymous_sign_ins": true,
     // Allow/disallow testing manual linking of accounts
     "enable_manual_linking": false,

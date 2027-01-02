@@ -1,6 +1,6 @@
 import type { ComponentType } from 'react'
 import { Link } from 'react-router'
-import { Bell, IdCard, ImageUp, Link2, Phone, Receipt, Wrench } from 'lucide-react'
+import { Bell, IdCard, ImageUp, KeyRound, Phone, Receipt, Wrench } from 'lucide-react'
 import { useAsync } from '../../lib/useAsync'
 import { formatDateTime } from '../../lib/format'
 import { listAlerts, markAlertsSeen, type AlertKind } from '../../services/alerts'
@@ -8,7 +8,7 @@ import { Badge, Card, EmptyState, ErrorBanner, PageHeader, Spinner, cx } from '.
 import { PhoneAlerts } from '../../components/PhoneAlerts'
 
 const ICON: Record<AlertKind, ComponentType<{ className?: string }>> = {
-  payment_proof: ImageUp, request: Wrench, document: IdCard, receipt: Receipt, contact: Phone, link: Link2,
+  payment_proof: ImageUp, request: Wrench, document: IdCard, receipt: Receipt, contact: Phone, sign_in: KeyRound,
 }
 
 /** Everything tenants did, newest first. */

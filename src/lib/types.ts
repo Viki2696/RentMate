@@ -15,8 +15,8 @@ export interface Profile {
   is_app_owner: boolean
   /** Filled in by AuthProvider for tenants: their landlord's approval of this login. */
   tenant_login_status?: AccessStatus | null
-  /** Filled in by AuthProvider for a tenant who came in with a private link and PIN instead of a login. */
-  private_link?: 'active' | 'ended'
+  /** Filled in by AuthProvider for a tenant who signed in with mobile number and PIN instead of an email login. */
+  pin_access?: 'active' | 'ended'
   /** Filled in by AuthProvider for managers: whose manager they are and what that landlord allows. */
   manager?: { owner_name: string; active: boolean; can_delete_tenants: boolean }
 }

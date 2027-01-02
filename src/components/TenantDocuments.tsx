@@ -7,7 +7,7 @@ import { PHOTO_TYPES } from '../lib/images'
 import {
   DOC_LABEL, documentPhotoUrls, listDocuments, reviewDocument, submitDocument, type DocStatus, type DocType, type TenantDocument,
 } from '../services/documents'
-import { listMyDocumentStatus } from '../services/tenantLinks'
+import { listMyDocumentStatus } from '../services/tenantPins'
 import { Badge, Button, Card, ErrorBanner, Field, Input, Modal, Select, Spinner, Textarea } from './ui'
 
 export function DocStatusBadge({ status }: { status: DocStatus }) {
@@ -90,15 +90,15 @@ export function MyDocuments({ tenantId }: { tenantId: string }) {
   )
 }
 
-/** On a private link: documents can be added, and only show as received. Details and photos stay hidden. */
-export function MyDocumentsByLink({ tenantId }: { tenantId: string }) {
+/** Signed in with a PIN: documents can be added, and only show as received. Details and photos stay hidden. */
+export function MyDocumentsWithPin({ tenantId }: { tenantId: string }) {
   const [adding, setAdding] = useState<DocType | null>(null)
   const { data, error, loading, reload } = useAsync(listMyDocumentStatus, [])
   const has = (t: DocType) => data?.some((d) => d.doc_type === t)
   return (
     <Card className="p-4">
       <h2 className="font-semibold">ID documents</h2>
-      <p className="mt-1 text-sm text-slate-600">Add your Aadhaar and your student or employee ID card. Only your landlord can open them. To keep them safe, the photos are not shown on this link again.</p>
+      <p className="mt-1 text-sm text-slate-600">Add your Aadhaar and your student or employee ID card. Only your landlord can open them. To keep them safe, the photos are not shown here again.</p>
       {loading && !data && <Spinner />}
       {error && <ErrorBanner message={error} onRetry={reload} />}
       {data && (

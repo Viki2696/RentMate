@@ -31,10 +31,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const { data, error } = await supabase.from('profiles').select('*').eq('id', s.user.id).maybeSingle()
     let p = data as Profile | null
     if (s.user.is_anonymous) {
-      // A phone let in by a private link. Before the PIN is accepted it has no profile, which is not an error.
+      // A phone let in by mobile number and PIN. Before the PIN is accepted it has no profile, which is not an error.
       if (p) {
-        const t = await supabase.rpc('my_link_tenant_id')
-        p = { ...p, private_link: t.error || t.data ? 'active' : 'ended' }
+        const t = await supabase.rpc('my_pin_tenant_id')
+        p = { ...p, pin_access: t.error || t.data ? 'active' : 'ended' }
       }
       setProfileError(error ? error.message : null)
       setProfile(p)
